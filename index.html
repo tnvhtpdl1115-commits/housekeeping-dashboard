@@ -900,7 +900,7 @@ tr:hover td{background:#fafaf8}
       <tfoot id="linen-setting-tfoot"></tfoot>
     </table>
     </div>
-    <div style="margin-top:8px;font-size:11px;color:#9b9b97"><i class="ti ti-info-circle"></i> 단가(파란숫자)를 클릭하면 수정할 수 있습니다. rooms 수는 객실탭 타입별 현황과 자동 연동됩니다. 패드는 세탁비 단가가 없어 비용에는 반영되지 않습니다.</div>
+    <div style="margin-top:8px;font-size:11px;color:#9b9b97"><i class="ti ti-info-circle"></i> 단가(파란숫자)를 클릭하면 수정할 수 있습니다. rooms 수는 객실탭 타입별 현황과 자동 연동됩니다. 맨 아래 총수량은 (1실당 수량 × 객실 수)입니다. 패드는 세탁비 단가가 없어 비용에는 반영되지 않습니다.</div>
   </div>
 </div>
 
@@ -7992,13 +7992,15 @@ function renderLinenSettingFooter(){
   const tfoot=document.getElementById('linen-setting-tfoot');
   if(!tfoot)return;
   const totalRooms=rows.reduce((s,row)=>s+(cnt[row.code]||0),0);
-  const totalCost=rows.reduce((s,r)=>s+calcLinenSettingCost(r),0);
-  const fieldTotals=LS_FIELDS.map(f=>rows.reduce((s,r)=>s+(r[f]||0),0));
+  // 총수량 = 타입별 1실당 수량 × 그 타입의 객실 수 (엑셀 '객실 기본 세팅량' 아래쪽 총수량과 같은 값)
+  const fieldTotals=LS_FIELDS.map(f=>rows.reduce((s,r)=>s+(r[f]||0)*(cnt[r.code]||0),0));
+  // 전 객실을 1세트씩 세탁할 때의 비용 합계 (실당 세탁비 × 객실 수)
+  const totalCost=rows.reduce((s,r)=>s+calcLinenSettingCost(r)*(cnt[r.code]||0),0);
   tfoot.innerHTML=`<tr style="background:#eef2f8;font-weight:700;border-top:2px solid #1a3a5f">
-    <td colspan="2" style="padding:7px 10px;text-align:center;font-size:13px">합계(${totalRooms})</td>
-    <td></td><td></td><td></td>
-    ${fieldTotals.map((v,fi)=>{const sep=(fi===2||fi===6||fi===10||fi===12)?'border-right:2px solid #c0cce0;':'';return `<td style="padding:7px 4px;text-align:center;${sep}">${v||''}</td>`;}).join('')}
-    <td style="padding:7px 8px;text-align:right;color:#185FA5">${totalCost.toLocaleString()}</td>
+    <td colspan="2" style="padding:7px 10px;text-align:center;font-size:13px" title="타입별 1실당 수량 × 객실 수">총수량</td>
+    <td style="padding:7px 4px;text-align:center;color:#185FA5">${totalRooms}</td><td></td><td></td>
+    ${fieldTotals.map((v,fi)=>{const sep=(fi===2||fi===6||fi===10||fi===12)?'border-right:2px solid #c0cce0;':'';return `<td style="padding:7px 4px;text-align:center;${sep}">${v?v.toLocaleString():''}</td>`;}).join('')}
+    <td style="padding:7px 8px;text-align:right;color:#185FA5" title="전 객실 1세트 세탁 기준 (실당 세탁비 × 객실 수)">${totalCost.toLocaleString()}</td>
   </tr>`;
 }
 
