@@ -89,6 +89,8 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0ede8;min-height:100vh;c
 .ov-st b{font-size:20px;color:#0f1f3d;font-weight:700}
 .ov-st:hover{background:#faf7ef}
 .ov-st.bad b{color:#A32D2D}
+.ov-st.warn{color:#8A5A00;font-size:12px}
+.ov-st.warn b{font-size:15px;color:#8A5A00}
 .ov-st-sale{margin-left:auto;display:flex;align-items:baseline;gap:8px;padding:7px 18px;border-radius:9px;background:#eef5e8;font-size:13px;color:#3B6D11;font-weight:600;white-space:nowrap}
 .ov-st-sale b{font-size:22px;font-weight:700;color:#2f5a0e}
 @media(max-width:900px){.ov-st-sale{margin-left:0}}
@@ -2578,21 +2580,26 @@ function renderOvToday(){
 
   // ── 객실 현황 한 줄 ──
   // 시설 고장 = 미처리 시설 고장이 접수된 객실 수(같은 객실에 여러 건이어도 1실).
-  // 판매 가능 = 전체 - (고장 ∪ 기숙사). 고장이면서 기숙사인 객실은 한 번만 뺀다. 투숙 현황이 아니라 운영 기준이다.
+  // 판매 가능 = 전체 - (시설 고장 ∪ 기숙사). 고장이면서 기숙사인 객실은 한 번만 뺀다. 투숙 현황이 아니라 운영 기준이다.
+  // 화면에 보이는 숫자로 그대로 뺄셈이 맞아야 하므로, 서울 목록에 없는 호실도 똑같이 뺀다.
+  // 대신 그런 호실이 있으면 경고 칩으로 알려준다(서울 목록이 오래됐거나 호실 번호 오타일 때).
   const stEl=document.getElementById('ov-status');
   if(stEl){
     const seoulNos=new Set(seoulRooms.map(r=>String(r.no).trim()));
     const nTotal=seoulNos.size;
-    const brokenSet=new Set(pending.filter(i=>i.type==='facility').map(i=>String(i.roomNo).trim()).filter(no=>seoulNos.has(no)));
+    const brokenSet=new Set(pending.filter(i=>i.type==='facility').map(i=>String(i.roomNo).trim()));
     const dormSet=new Set(dormRooms.map(r=>String(r.no).trim()));
     const excl=new Set([...brokenSet,...dormSet]);
-    const nSale=nTotal?nTotal-[...excl].filter(no=>seoulNos.has(no)).length:0;
+    const nSale=nTotal?Math.max(0,nTotal-excl.size):0;
+    const outside=[...excl].filter(no=>!seoulNos.has(no)).sort((x,y)=>x-y);
     const n=v=>nTotal?v:'-';
+    const u=nTotal?'<small>실</small>':'';
     stEl.innerHTML=`
-      <div class="ov-st-total">전체 객실 <b>${nTotal?nTotal:'-'}${nTotal?'<small>실</small>':''}</b> 중</div>
-      <button class="ov-st ${brokenSet.size?'bad':''}" onclick="goIssues('facility')" title="미처리 시설 고장이 접수된 객실 (눌러서 보기)">시설 고장 <b>${n(brokenSet.size)}${nTotal?'<small>실</small>':''}</b></button>
-      <button class="ov-st" onclick="goDorm()" title="기숙사 객실 (눌러서 보기)">기숙사 <b>${n(dormRooms.length)}${nTotal?'<small>실</small>':''}</b></button>
-      <div class="ov-st-sale" title="전체 객실 - 시설 고장 - 기숙사. 오늘 밤 빈 객실 수가 아니라 운영 기준입니다.">판매 가능 <b>${n(nSale)}${nTotal?'<small>실</small>':''}</b></div>`;
+      <div class="ov-st-total">전체 객실 <b>${nTotal?nTotal:'-'}${u}</b> 중</div>
+      <button class="ov-st ${brokenSet.size?'bad':''}" onclick="goIssues('facility')" title="미처리 시설 고장이 접수된 객실 (눌러서 보기)">시설 고장 <b>${n(brokenSet.size)}${u}</b></button>
+      <button class="ov-st" onclick="goDorm()" title="기숙사 객실 (눌러서 보기)">기숙사 <b>${n(dormRooms.length)}${u}</b></button>
+      ${nTotal&&outside.length?`<button class="ov-st warn" onclick="swMain('rooms');swSub('rooms','seoul')" title="서울 객실 목록에 없는 호실: ${outside.join(', ')}\n서울 객실에 추가하거나 호실 번호를 확인하세요. (이 호실도 판매 가능 계산에서는 빠집니다)">⚠ 서울 목록에 없음 <b>${outside.length}</b></button>`:''}
+      <div class="ov-st-sale" title="전체 객실 - 시설 고장 - 기숙사 (겹치는 객실은 한 번만). 오늘 밤 빈 객실 수가 아니라 운영 기준입니다.">판매 가능 <b>${n(nSale)}${u}</b></div>`;
   }
 
   // ── 바로가기 ──
