@@ -80,6 +80,12 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0ede8;min-height:100vh;c
 .ov-quick .qbadge{position:absolute;top:8px;right:12px;background:#A32D2D;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 6px}
 .ov-quick button{position:relative}
 
+/* 표 머리글 정렬(오름/내림차순) */
+th.th-sortable{cursor:pointer;user-select:none;white-space:nowrap}
+th.th-sortable:hover{color:#B8860B}
+th.th-sortable::after{content:'↕';margin-left:4px;font-size:10px;color:#c9c5bb;font-weight:400}
+th.th-sortable.asc::after{content:'▲';color:#B8860B}
+th.th-sortable.desc::after{content:'▼';color:#B8860B}
 /* 객실 현황 한 줄: 전체 객실 N실 중 · 시설 고장 · 기숙사 → 판매 가능 (판매 가능 = 전체 - 고장/기숙사. 투숙 현황이 아닌 운영 기준) */
 .ov-status{display:flex;align-items:center;flex-wrap:wrap;gap:6px 0;background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:12px;padding:6px 8px;margin-bottom:14px}
 .ov-st-total{display:flex;align-items:baseline;gap:6px;padding:6px 14px;font-size:13px;color:#6b6b67;font-weight:500;white-space:nowrap}
@@ -350,7 +356,7 @@ tr:hover td{background:#fafaf8}
       <button class="sub-tab" onclick="swSub('rooms','writer')">작가객실</button>
     </div>
     <div class="sub-tabs" id="sub-tabs-issues" style="display:none">
-      <button class="sub-tab active" onclick="swSub('issues','facility')">시설 고장</button>
+      <button class="sub-tab active" onclick="swSub('issues','facility')">시설고장 및 특이객실</button>
       <button class="sub-tab" onclick="swSub('issues','clean')">청소 특별지시</button>
       <button class="sub-tab" onclick="swSub('issues','item')">물품 투입</button>
     </div>
@@ -479,7 +485,7 @@ tr:hover td{background:#fafaf8}
     <button class="btn-p" onclick="openRmModal('dorm')"><i class="ti ti-plus"></i> 추가</button>
   </div>
   <div class="card">
-    <table><thead><tr><th>호실</th><th>타입</th><th>소속</th><th>이름</th><th>특이사항</th><th></th></tr></thead>
+    <table data-sortable="dorm"><thead><tr><th>호실</th><th>타입</th><th>소속</th><th>이름</th><th>특이사항</th><th></th></tr></thead>
     <tbody id="dr-tbody"></tbody></table>
   </div>
 </div>
@@ -492,7 +498,7 @@ tr:hover td{background:#fafaf8}
     <button class="btn-p" onclick="openRmModal('writer')"><i class="ti ti-plus"></i> 추가</button>
   </div>
   <div class="card">
-    <table><thead><tr><th>호실</th><th>타입</th><th>소속</th><th>작가 이름</th><th>비고</th><th></th></tr></thead>
+    <table data-sortable="writer"><thead><tr><th>호실</th><th>타입</th><th>소속</th><th>작가 이름</th><th>비고</th><th></th></tr></thead>
     <tbody id="wr-tbody"></tbody></table>
   </div>
 </div>
@@ -509,7 +515,7 @@ tr:hover td{background:#fafaf8}
   </div>
   <div class="card">
     <div class="ct" id="is-title">특이사항 목록</div>
-    <table><thead><tr><th>호실</th><th>구분</th><th>내용</th><th>담당</th><th>우선순위</th><th>상태</th><th></th></tr></thead>
+    <table data-sortable="issues"><thead><tr><th>호실</th><th>구분</th><th>내용</th><th>기간</th><th>담당</th><th>우선순위</th><th>상태</th><th></th></tr></thead>
     <tbody id="is-tbody"></tbody></table>
   </div>
 </div>
@@ -666,7 +672,7 @@ tr:hover td{background:#fafaf8}
     <div class="metrics" id="inv-linen-metrics"></div>
     <div class="card">
       <div class="ct" id="inv-linen-title">린넨 재고 현황</div>
-      <table><thead><tr><th>품목명</th><th>현재고</th><th>단위</th><th>최소기준</th><th>단가</th><th>상태</th><th></th></tr></thead>
+      <table data-sortable="invlinen"><thead><tr><th>품목명</th><th>현재고</th><th>단위</th><th>최소기준</th><th>단가</th><th>상태</th><th></th></tr></thead>
       <tbody id="inv-linen-tbody"></tbody>
     </table>
     </div>
@@ -694,7 +700,7 @@ tr:hover td{background:#fafaf8}
         <span style="font-size:11px;font-weight:400;color:#9b9b97">주간 사용량 기준 · 2주분 안전재고</span>
       </div>
       <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <table data-sortable="ordersug" style="width:100%;border-collapse:collapse;font-size:13px">
           <thead>
             <tr style="background:#FBF6E9">
               <th style="text-align:left;padding:8px 10px">품목</th>
@@ -738,7 +744,7 @@ tr:hover td{background:#fafaf8}
         <span style="font-size:11px;font-weight:400;color:#6b6b68">객실 <span id="analysis-room-count">-</span>개 기준 · <span id="analysis-data-note" style="color:#854F0B"></span></span>
       </div>
       <div style="overflow-x:auto">
-        <table id="analysis-table" style="width:100%;min-width:1000px;table-layout:fixed;border-collapse:collapse">
+        <table data-sortable="analysis" id="analysis-table" style="width:100%;min-width:1000px;table-layout:fixed;border-collapse:collapse">
           <colgroup>
             <col style="width:90px">
             <col style="width:130px">
@@ -1026,7 +1032,7 @@ tr:hover td{background:#fafaf8}
   <div class="card">
     <div class="ct" id="cp-table-title">CP 내역</div>
     <div style="overflow-x:auto">
-      <table style="min-width:700px">
+      <table data-sortable="cp" style="min-width:700px">
         <thead><tr><th>객실</th><th>CP 내용</th><th>담당자</th><th>해결 내용</th><th>패널티</th><th>등록일</th><th>상태</th><th></th></tr></thead>
         <tbody id="cp-tbody"></tbody>
       </table>
@@ -1058,7 +1064,7 @@ tr:hover td{background:#fafaf8}
       </div>
     </div>
     <div style="overflow-x:auto">
-      <table style="min-width:600px"><thead id="pur-thead"><tr><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>발주일</th><th>상태</th><th></th></tr></thead>
+      <table data-sortable="pur" style="min-width:600px"><thead id="pur-thead"><tr><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>발주일</th><th>상태</th><th></th></tr></thead>
       <tbody id="pur-tbody"></tbody></table>
     </div>
   </div>
@@ -1115,7 +1121,7 @@ tr:hover td{background:#fafaf8}
   <!-- ④ 변동 영역: 소분류 내역 테이블 -->
   <div class="card">
     <div class="ct" id="cost-title">비용 내역</div>
-    <table><thead><tr><th>항목</th><th>분류</th><th>금액</th><th>날짜</th><th></th></tr></thead>
+    <table data-sortable="cost"><thead><tr><th>항목</th><th>분류</th><th>금액</th><th>날짜</th><th></th></tr></thead>
     <tbody id="cost-tbody"></tbody></table>
   </div>
   </div>
@@ -1152,7 +1158,7 @@ tr:hover td{background:#fafaf8}
       <div id="simple-summary"></div>
       <div class="card">
         <div class="ct">등록 내역</div>
-        <table><thead><tr><th style="width:110px">날짜</th><th>항목</th><th style="text-align:right;width:150px">금액</th><th style="width:50px"></th></tr></thead>
+        <table data-sortable="simple"><thead><tr><th style="width:110px">날짜</th><th>항목</th><th style="text-align:right;width:150px">금액</th><th style="width:50px"></th></tr></thead>
         <tbody id="simple-tbody"></tbody></table>
       </div>
     </div>
@@ -1445,8 +1451,12 @@ tr:hover td{background:#fafaf8}
     <div class="fg"><label>구분</label><select id="iss-sec"><option value="seoul">서울</option><option value="dorm">기숙사</option></select></div>
   </div>
   <div class="fr">
-    <div class="fg"><label>유형</label><select id="iss-type"><option value="facility">시설 고장/수리</option><option value="clean">청소 특별 지시</option><option value="item">추가 물품 요청</option></select></div>
+    <div class="fg"><label>유형</label><select id="iss-type"><option value="facility">시설고장 및 특이객실</option><option value="clean">청소 특별 지시</option><option value="item">추가 물품 요청</option></select></div>
     <div class="fg"><label>우선순위</label><select id="iss-pri"><option value="urgent">긴급</option><option value="normal" selected>일반</option></select></div>
+  </div>
+  <div class="fr">
+    <div class="fg"><label>시작일</label><input type="date" id="iss-from"></div>
+    <div class="fg"><label>종료일 <span style="font-size:10px;color:#9b9b97;font-weight:400">(비우면 계속)</span></label><input type="date" id="iss-to"></div>
   </div>
   <div class="fg"><label>내용 *</label><textarea id="iss-memo" placeholder="상세 내용을 입력하세요..."></textarea></div>
   <div class="fg"><label>담당자</label><input type="text" id="iss-asgn" placeholder="담당자 이름"></div>
@@ -1709,7 +1719,7 @@ let cpList=[{name:'김민지',rooms:10,done:7,time:'08:30',wage:130000},{name:'�
 let purchases=[{item:'샴푸',qty:500,price:550,date:'2026-05-12',status:'received'},{item:'수건',qty:200,price:800,date:'2026-05-13',status:'pending'},{item:'화장지',qty:1000,price:280,date:'2026-05-14',status:'pending'}];
 let costs=[{label:'김민지 일당',type:'인건비',amount:130000,date:todayStr},{label:'이수진 일당',type:'인건비',amount:130000,date:todayStr},{label:'박철수 일당',type:'인건비',amount:120000,date:todayStr},{label:'샴푸 구매',type:'구매비',amount:275000,date:'2026-05-12'},{label:'화장지 소모',type:'소모품비',amount:84000,date:todayStr}];
 let delTarget=null,slView='floor',slPage=1;
-const PG=50,TL={facility:'시설 고장',clean:'청소 지시',item:'추가 물품'},TBS={facility:'background:#FCEBEB;color:#A32D2D',clean:'background:#FAEEDA;color:#854F0B',item:'background:#E6F1FB;color:#185FA5'};
+const PG=50,TL={facility:'시설고장 및 특이객실',clean:'청소 지시',item:'추가 물품'},TBS={facility:'background:#FCEBEB;color:#A32D2D',clean:'background:#FAEEDA;color:#854F0B',item:'background:#E6F1FB;color:#185FA5'};
 function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');}
 // 배경 클릭으로 닫히지 않음 (실수 방지)
@@ -1859,7 +1869,7 @@ function swSub(main, sub){
   } else if(main==='issues'){
     document.getElementById('tab-issues').classList.add('on');
     currentIssueType = sub;
-    const title={facility:'시설 고장',clean:'청소 특별지시',item:'물품 투입'}[sub]||sub;
+    const title={facility:'시설고장 및 특이객실',clean:'청소 특별지시',item:'물품 투입'}[sub]||sub;
     document.getElementById('is-title').textContent=title;
     renderIssues();
   } else if(main==='inventory'){
@@ -2596,10 +2606,10 @@ function renderOvToday(){
     const u=nTotal?'<small>실</small>':'';
     stEl.innerHTML=`
       <div class="ov-st-total">전체 객실 <b>${nTotal?nTotal:'-'}${u}</b> 중</div>
-      <button class="ov-st ${brokenSet.size?'bad':''}" onclick="goIssues('facility')" title="미처리 시설 고장이 접수된 객실 (눌러서 보기)">시설 고장 <b>${n(brokenSet.size)}${u}</b></button>
+      <button class="ov-st ${brokenSet.size?'bad':''}" onclick="goIssues('facility')" title="미처리 시설고장·특이객실이 접수된 객실 (눌러서 보기)">시설고장 및 특이객실 <b>${n(brokenSet.size)}${u}</b></button>
       <button class="ov-st" onclick="goDorm()" title="기숙사 객실 (눌러서 보기)">기숙사 <b>${n(dormRooms.length)}${u}</b></button>
       ${nTotal&&outside.length?`<button class="ov-st warn" onclick="swMain('rooms');swSub('rooms','seoul')" title="서울 객실 목록에 없는 호실: ${outside.join(', ')}\n서울 객실에 추가하거나 호실 번호를 확인하세요. (이 호실도 판매 가능 계산에서는 빠집니다)">⚠ 서울 목록에 없음 <b>${outside.length}</b></button>`:''}
-      <div class="ov-st-sale" title="전체 객실 - 시설 고장 - 기숙사 (겹치는 객실은 한 번만). 오늘 밤 빈 객실 수가 아니라 운영 기준입니다.">판매 가능 <b>${n(nSale)}${u}</b></div>`;
+      <div class="ov-st-sale" title="전체 객실 - 시설고장 및 특이객실 - 기숙사 (겹치는 객실은 한 번만). 오늘 밤 빈 객실 수가 아니라 운영 기준입니다.">판매 가능 <b>${n(nSale)}${u}</b></div>`;
   }
 
   // ── 바로가기 ──
@@ -2648,7 +2658,7 @@ function renderOvToday(){
   // 미처리 특이사항 — 시설 고장 / 청소 특별지시 / 물품 투입 3칸
   const issEl=document.getElementById('ov-issues');
   if(issEl){
-    const cols=[['facility','시설 고장'],['clean','청소 특별지시'],['item','물품 투입']];
+    const cols=[['facility','시설고장 및 특이객실'],['clean','청소 특별지시'],['item','물품 투입']];
     const known=cols.map(c=>c[0]);
     const other=pending.filter(i=>!known.includes(i.type)).length;
     const totEl=document.getElementById('ov-iss-total');
@@ -2814,6 +2824,22 @@ function buildSlFilters(){
 function filtSl(){const q=(document.getElementById('sl-q').value||'').toLowerCase(),fl=document.getElementById('sl-fl').value,ty=document.getElementById('sl-ty').value;return getScopeRooms().filter(r=>{if(fl&&r.floor!=fl)return false;if(ty&&r.type!==ty)return false;if(q&&!String(r.no).includes(q)&&!r.type.toLowerCase().includes(q))return false;return true;});}
 // 현재 보기 범위의 객실 목록. 서울=DB(편집 가능), 마리나베이·코리아=엑셀 기준표(조회 전용)
 let _refRoomCache={};
+// 객실 목록 정렬 (50개씩 나뉘어 있어서 화면 정렬이 아니라 데이터를 먼저 정렬한다)
+let slSort={key:'no',dir:1};
+function setSlSort(k){slSort=slSort.key===k?{key:k,dir:-slSort.dir}:{key:k,dir:1};slPage=1;renderSeoul();}
+function slTh(label,key){const on=slSort.key===key;return `<th class="th-sortable${on?(slSort.dir>0?' asc':' desc'):''}" onclick="setSlSort('${key}')">${label}</th>`;}
+function slSorted(rooms,get){
+  const f=get[slSort.key]||get.no,d=slSort.dir;
+  return rooms.slice().sort((a,b)=>{
+    const x=f(a),y=f(b);
+    const c=(typeof x==='number'&&typeof y==='number')?x-y:String(x).localeCompare(String(y),'ko',{numeric:true});
+    return (c||a.no-b.no)*d;
+  });
+}
+const SL_GET_REF={no:r=>r.no,floor:r=>r.floor,type:r=>r.type,tname:r=>TYPE_NAMES[r.type]||'',tag:r=>r.tag||''};
+const SL_GET_EDIT={no:r=>r.no,floor:r=>r.floor,type:r=>r.type,
+  kind:r=>getDormSet().has(r.no)?'기숙사':writerRooms.some(w=>w.no===r.no)?'작가객실':'일반',
+  iss:r=>issCount('seoul',r.no)};
 function getScopeRooms(){
   if(roomScope==='seoul') return seoulRooms;
   if(_refRoomCache[roomScope]) return _refRoomCache[roomScope];
@@ -2854,11 +2880,12 @@ function renderRefType(rooms){
   }).join('')}</div>`;
 }
 function renderRefList(rooms){
+  rooms=slSorted(rooms,SL_GET_REF);
   const pages=Math.ceil(rooms.length/PG);slPage=Math.min(slPage,Math.max(1,pages));
   const sl=rooms.slice((slPage-1)*PG,slPage*PG);
   if(!sl.length)return '<div class="empty">해당 조건의 객실이 없습니다</div>';
   const pager=pages>1?`<div class="pager"><button onclick="slPage=Math.max(1,slPage-1);renderSeoul()"${slPage===1?' disabled':''}>‹</button><span>${slPage}/${pages}</span><button onclick="slPage=Math.min(${pages},slPage+1);renderSeoul()"${slPage===pages?' disabled':''}>›</button></div>`:'';
-  return `<div class="card"><table><thead><tr><th>호실</th><th>층</th><th>타입</th><th>타입 이름</th><th>구분</th></tr></thead><tbody>${sl.map(r=>`<tr>
+  return `<div class="card"><table><thead><tr>${slTh('호실','no')}${slTh('층','floor')}${slTh('타입','type')}${slTh('타입 이름','tname')}${slTh('구분','tag')}</tr></thead><tbody>${sl.map(r=>`<tr>
     <td><strong>${r.no}</strong></td><td>${r.floor}F</td><td>${tb(r.type)}</td>
     <td style="color:#6b6b68;font-size:12px">${TYPE_NAMES[r.type]||''}</td>
     <td>${refTagBadge(r)||'<span style="font-size:11px;color:#9b9b97">-</span>'}</td></tr>`).join('')}</tbody></table>${pager}</div>`;
@@ -2896,7 +2923,7 @@ const ISS_COLOR={
   normal:  {bg:'#fff',  border:'rgba(0,0,0,0.1)',text:'#1a1a18'},
 };
 const ISS_ICON={urgent:'⚡',facility:'🔧',clean:'🧹',item:'📦',dorm:'🏠'};
-const ISS_LABEL={urgent:'긴급',facility:'시설고장',clean:'청소지시',item:'추가물품',dorm:'기숙사'};
+const ISS_LABEL={urgent:'긴급',facility:'시설고장 및 특이객실',clean:'청소지시',item:'추가물품',dorm:'기숙사'};
 
 // 객실의 활성 특이사항 유형 목록 반환 (우선순위 순)
 function getRoomIssTypes(no, sec='seoul'){
@@ -2956,6 +2983,7 @@ function showRoomPopover(no, sec, el){
           <span style="font-size:10px;color:#9b9b97;margin-left:auto">${i.assignee||'미배정'}</span>
         </div>
         <div style="font-size:11px;color:#1a1a18;line-height:1.4">${i.memo}</div>
+        <div style="font-size:10px;color:#9b9b97;margin-top:2px">기간 ${issPeriodText(i)}</div>
       </div>`;
     })
   ].join('');
@@ -2985,12 +3013,34 @@ function showRoomPopover(no, sec, el){
   },0);
 }
 
+// ── 특이사항 기간 ──
+function issFrom(i){return i.dateFrom||i.date||'';}
+function fmtMD(d){
+  const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||'');
+  if(!m) return d||'';
+  const yy=(+m[1]!==new Date().getFullYear())?(m[1].slice(2)+'.'):'';
+  return `${yy}${+m[2]}/${+m[3]}`;
+}
+function issPeriodText(i){
+  const f=issFrom(i),t=i.dateTo||'';
+  return f?`${fmtMD(f)} ~ ${t?fmtMD(t):'계속'}`:'-';
+}
+function issPeriodHtml(i){
+  const f=issFrom(i),t=i.dateTo||'',today=localDateStr();
+  let tag='';
+  if(!i.done){
+    if(t&&t<today) tag=' <span class="badge" style="background:#FCEBEB;color:#A32D2D">기간 경과</span>';
+    else if(f&&f>today) tag=' <span class="badge" style="background:#E6F1FB;color:#185FA5">예정</span>';
+  }
+  return issPeriodText(i)+tag;
+}
+
 function cellTooltip(no, sec='seoul'){
   const dormInfo=dormRooms.find(r=>r.no===no);
   const roomIss=issues.filter(i=>i.section===sec&&i.roomNo===no&&!i.done);
   const lines=[];
   if(dormInfo) lines.push(`[기숙사] ${dormInfo.dept||''} ${dormInfo.name||''}`);
-  roomIss.forEach(i=>{const k={facility:'시설고장',clean:'청소지시',item:'추가물품'}[i.type]||i.type;lines.push(`[${k}${i.priority==='urgent'?' ⚡긴급':''}] ${i.memo}`);});
+  roomIss.forEach(i=>{const k={facility:'시설고장 및 특이객실',clean:'청소지시',item:'추가물품'}[i.type]||i.type;lines.push(`[${k}${i.priority==='urgent'?' ⚡긴급':''}] ${i.memo} (${issPeriodText(i)})`);});
   return lines.join('\n');
 }
 
@@ -3044,11 +3094,12 @@ function renderType(rooms){
   }).join('')}</div></div>`;}).join('')}</div>`;
 }
 function renderList(rooms){
+  rooms=slSorted(rooms,SL_GET_EDIT);
   const pages=Math.ceil(rooms.length/PG);slPage=Math.min(slPage,Math.max(1,pages));
   const sl=rooms.slice((slPage-1)*PG,slPage*PG);
   if(!sl.length)return '<div class="empty">해당 조건의 객실이 없습니다</div>';
   const pager=pages>1?`<div class="pager"><button onclick="slPage=Math.max(1,slPage-1);renderSeoul()"${slPage===1?' disabled':''}>‹</button><span>${slPage}/${pages}</span><button onclick="slPage=Math.min(${pages},slPage+1);renderSeoul()"${slPage===pages?' disabled':''}>›</button></div>`:'';
-  return `<div class="card"><table><thead><tr><th>호실</th><th>층</th><th>타입</th><th>구분</th><th>특이사항</th><th></th></tr></thead><tbody>${sl.map(r=>{
+  return `<div class="card"><table><thead><tr>${slTh('호실','no')}${slTh('층','floor')}${slTh('타입','type')}${slTh('구분','kind')}${slTh('특이사항','iss')}<th></th></tr></thead><tbody>${sl.map(r=>{
     const rtypes=getRoomIssTypes(r.no,'seoul');
     const {bg,border,mainText}=splitBg(rtypes);
     const badges=issBadges(r.no,'seoul');
@@ -3134,9 +3185,11 @@ function openIssModal(sec=null,no=null){
   document.getElementById('iss-memo').value='';
   document.getElementById('iss-asgn').value='';
   document.getElementById('iss-pri').value='normal';
+  document.getElementById('iss-from').value=localDateStr();
+  document.getElementById('iss-to').value='';
   // 현재 소분류 탭에 맞게 유형 자동 선택
   if(document.getElementById('iss-type'))
-    document.getElementById('iss-type').value=currentIssueType||'facility';
+    document.getElementById('iss-type').value=document.getElementById('tab-issues').classList.contains('on')?(currentIssueType||'facility'):'facility';
   resetPhotoState('iss');
   openModal('iss-modal');
 }
@@ -3150,6 +3203,8 @@ function editIss(id){
   document.getElementById('iss-pri').value=i.priority;
   document.getElementById('iss-memo').value=i.memo;
   document.getElementById('iss-asgn').value=i.assignee||'';
+  document.getElementById('iss-from').value=issFrom(i)||localDateStr();
+  document.getElementById('iss-to').value=i.dateTo||'';
   loadPhotoPreview('iss', i.photos||[]);
   openModal('iss-modal');
 }
@@ -3173,7 +3228,7 @@ function renderIssues(){
     <div class="met"><div class="met-l">이 유형 미처리</div><div class="met-v amb">${typePend}</div></div>
     <div class="met"><div class="met-l">이 유형 완료</div><div class="met-v grn">${typeDone}</div></div>`;
   const tbody=document.getElementById('is-tbody');
-  if(!fil.length){tbody.innerHTML=`<tr><td colspan="7" class="empty">해당 특이사항이 없습니다</td></tr>`;return;}
+  if(!fil.length){tbody.innerHTML=`<tr><td colspan="8" class="empty">해당 특이사항이 없습니다</td></tr>`;return;}
   tbody.innerHTML=fil.map(i=>`<tr style="opacity:${i.done?.6:1}">
     <td><strong>${i.roomNo}</strong></td>
     <td style="font-size:11px;color:#6b6b68">${i.section==='seoul'?'서울':'기숙사'}</td>
@@ -3181,7 +3236,8 @@ function renderIssues(){
       <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${i.memo}</div>
       ${photoThumbsHtml(i.photos)}
     </td>
-    <td style="font-size:11px;color:#6b6b68">${i.assignee||'미배정'}</td>
+    <td style="font-size:11px;color:#6b6b68;white-space:nowrap" data-sort="${issFrom(i)}">${issPeriodHtml(i)}</td>
+    <td style="font-size:11px;color:#6b6b68" data-sort="${i.assignee||''}">${i.assignee||'미배정'}</td>
     <td>${i.priority==='urgent'?`<span class="badge" style="background:#FCEBEB;color:#A32D2D">긴급</span>`:`<span class="badge" style="background:#EAF3DE;color:#3B6D11">일반</span>`}</td>
     <td>${i.done?`<span class="badge" style="background:#EAF3DE;color:#3B6D11">완료</span>`:`<span class="badge" style="background:#FAEEDA;color:#854F0B">미처리</span>`}</td>
     <td><div style="display:flex;gap:3px">${!i.done?`<button class="btn-i" onclick="showConfirm('이 특이사항을 완료 처리하시겠습니까?',()=>resolveIss(${i.id}),{icon:'✅',title:'완료 처리',btnText:'완료 처리',btnColor:'#3B6D11'})" title="완료처리"><i class="ti ti-check"></i></button>`:''}<button class="btn-i" onclick="editIss(${i.id})"><i class="ti ti-edit"></i></button><button class="btn-i d" onclick="askDel('issue',null,${i.id})"><i class="ti ti-trash"></i></button></div></td>
@@ -4437,7 +4493,7 @@ function startRealtime(){
       const r=payload.new;
       if(r.section&&r.memo){
         const isUrgent=r.priority==='urgent';
-        const typeLabel={facility:'시설고장',clean:'청소지시',item:'추가물품'}[r.type]||r.type;
+        const typeLabel={facility:'시설고장 및 특이객실',clean:'청소지시',item:'추가물품'}[r.type]||r.type;
         const title=isUrgent?`⚡ 긴급 특이사항 — ${r.room_no}호`:`🔔 특이사항 등록 — ${r.room_no}호`;
         const body=`[${typeLabel}] ${r.memo}${r.assignee?' / 담당: '+r.assignee:''}`;
         addNotif(title,body,isUrgent?'red':'blu');
@@ -4519,16 +4575,30 @@ function onLogin(user){
 // ── DB 연동 함수들 ──
 async function dbLoadIssues(){
   const {data}=await supa.from('issues').select('*').order('id',{ascending:true});
-  if(data) issues=data.map(r=>({id:r.id,dbId:r.id,section:r.section,roomNo:r.room_no,type:r.type,memo:r.memo,assignee:r.assignee||'',priority:r.priority,done:r.done,date:r.date,time:r.time,photos:r.photos||null}));
-}
-async function dbSaveIssue(obj){
-  const payload={section:obj.section,room_no:obj.roomNo,type:obj.type,memo:obj.memo,assignee:obj.assignee,priority:obj.priority,done:obj.done||false,date:obj.date,time:obj.time,photos:obj.photos||null};
-  if(obj.dbId){
-    await supa.from('issues').update(payload).eq('id',obj.dbId);
-  } else {
-    const {data}=await supa.from('issues').insert(payload).select();
-    if(data&&data[0]){obj.dbId=data[0].id;obj.id=data[0].id;}
+  if(data){
+    // start_date/end_date 칸이 DB에 있는지 확인 (없으면 기간 저장을 건너뛰고 안내한다)
+    if(data.length) issueDatesOk=('start_date' in data[0])&&('end_date' in data[0]);
+    issues=data.map(r=>({id:r.id,dbId:r.id,section:r.section,roomNo:r.room_no,type:r.type,memo:r.memo,assignee:r.assignee||'',priority:r.priority,done:r.done,date:r.date,time:r.time,dateFrom:r.start_date||'',dateTo:r.end_date||'',photos:r.photos||null}));
   }
+}
+let issueDatesOk=null;   // null=아직 모름, true=기간 칸 있음, false=DB에 칸 없음
+async function dbSaveIssue(obj){
+  const base={section:obj.section,room_no:obj.roomNo,type:obj.type,memo:obj.memo,assignee:obj.assignee,priority:obj.priority,done:obj.done||false,date:obj.date,time:obj.time,photos:obj.photos||null};
+  const send=p=>obj.dbId?supa.from('issues').update(p).eq('id',obj.dbId):supa.from('issues').insert(p).select();
+  const withDates=issueDatesOk!==false;
+  let res=await send(withDates?{...base,start_date:obj.dateFrom||null,end_date:obj.dateTo||null}:base);
+  if(res.error&&withDates&&/start_date|end_date|column/i.test(res.error.message||'')){
+    // DB에 기간 칸이 아직 없다: 특이사항 본문은 저장하고 기간만 건너뛴다
+    issueDatesOk=false;
+    res=await send(base);
+    showToast('⚠️ 기간은 저장되지 않았습니다','특이사항은 저장됐지만 시작일·종료일 칸이 DB에 없습니다. 안내드린 SQL을 Supabase에서 한 번 실행해 주세요.','amb',10000);
+  }
+  if(res.error){
+    console.error('특이사항 저장 실패',res.error);
+    showToast('⚠️ 특이사항 저장 실패',`화면에는 보이지만 DB에 저장되지 않았습니다 (${res.error.message||res.error.code||'오류'})`,'red',9000);
+    return;
+  }
+  if(!obj.dbId&&res.data&&res.data[0]){obj.dbId=res.data[0].id;obj.id=res.data[0].id;}
 }
 async function dbDeleteIssue(id){await supa.from('issues').delete().eq('id',id);}
 async function dbResolveIssue(id){await supa.from('issues').update({done:true}).eq('id',id);}
@@ -8268,8 +8338,11 @@ saveIssue = async function(){
   const roomNo=parseInt(document.getElementById('iss-room').value);
   const memo=document.getElementById('iss-memo').value.trim();
   if(!roomNo||!memo){alert('객실 번호와 내용을 입력하세요.');return;}
+  const dateFrom=document.getElementById('iss-from').value||localDateStr();
+  const dateTo=document.getElementById('iss-to').value||'';
+  if(dateTo&&dateTo<dateFrom){alert('종료일이 시작일보다 앞설 수 없습니다.');return;}
   const photos = await uploadPhotos('iss', `issues/${roomNo}`);
-  const obj={section:document.getElementById('iss-sec').value,roomNo,type:document.getElementById('iss-type').value,memo,assignee:document.getElementById('iss-asgn').value,priority:document.getElementById('iss-pri').value,done:false,date:todayStr,time:nowT(),photos:photos.length?photos:undefined};
+  const obj={section:document.getElementById('iss-sec').value,roomNo,type:document.getElementById('iss-type').value,memo,assignee:document.getElementById('iss-asgn').value,priority:document.getElementById('iss-pri').value,done:false,date:todayStr,time:nowT(),dateFrom,dateTo,photos:photos.length?photos:undefined};
   if(eid){
     const i=issues.find(x=>x.id===parseInt(eid));
     if(i){Object.assign(i,obj);await dbSaveIssue(i);}
@@ -8279,7 +8352,14 @@ saveIssue = async function(){
     await dbSaveIssue(newObj);
   }
   resetPhotoState('iss');
-  closeModal('iss-modal');renderIssues();renderOverview();
+  closeModal('iss-modal');
+  // 등록한 유형과 지금 보고 있는 소분류가 다르면 목록에서 사라진 것처럼 보이므로, 그 소분류로 이동하고 어디에 등록됐는지 알려준다
+  const issLabel={facility:'시설고장 및 특이객실',clean:'청소 특별지시',item:'물품 투입'}[obj.type]||obj.type;
+  const onIssTab=document.getElementById('tab-issues').classList.contains('on');
+  const otherType=obj.type!==currentIssueType;
+  if(!eid && onIssTab && otherType){ swSub('issues',obj.type); }
+  if(!eid && (!onIssTab || otherType)) showToast('✅ 등록되었습니다',`${roomNo}호 — <b>${issLabel}</b>에 등록했습니다`,'grn',4500);
+  renderIssues();renderOverview();
   if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();
 };
 
@@ -8699,6 +8779,93 @@ async function initApp(){
 
   </div><!-- /content -->
 </div><!-- /main-wrap -->
+
+<script>
+/* ── 표 머리글 클릭 정렬 ─────────────────────────────────────────────
+   table[data-sortable] 의 머리글을 누르면 오름차순 → 내림차순 → 원래 순서 로 바뀐다.
+   표가 다시 그려져도(렌더 함수가 innerHTML을 갈아끼워도) 정렬 상태를 유지한다.
+   값 읽는 법: 셀의 data-sort 가 있으면 그것, 입력칸이면 입력값, 아니면 글자.
+   숫자(₩·콤마·%·실 등 제거) / 날짜(YYYY-MM-DD) / 글자(가나다, 숫자 포함 자연 정렬) 를 구분하고, 빈 값은 항상 맨 아래. */
+(function(){
+  const STATE={};
+  const RANK={n:0,d:1,s:2};
+  function parseVal(t){
+    t=(t==null?'':String(t)).replace(/\s+/g,' ').trim();
+    if(t===''||t==='-'||t==='—'||t==='–') return null;
+    const m=t.match(/^(\d{4})[-./](\d{1,2})(?:[-./](\d{1,2}))?/);
+    if(m) return {t:'d',v:m[1]+'-'+m[2].padStart(2,'0')+'-'+(m[3]||'00').padStart(2,'0')};
+    const n=t.replace(/[,₩원%실개장건호F주일회명\s]/g,'');
+    if(/^[-+]?\d+(\.\d+)?$/.test(n)) return {t:'n',v:parseFloat(n)};
+    return {t:'s',v:t};
+  }
+  function cellVal(cell){
+    if(!cell) return null;
+    if(cell.dataset&&cell.dataset.sort!==undefined) return parseVal(cell.dataset.sort);
+    const el=cell.querySelector('input:not([type=checkbox]):not([type=hidden]),select,textarea');
+    return parseVal(el?el.value:cell.textContent);
+  }
+  function cmp(a,b){
+    if(!a&&!b) return 0;
+    if(!a) return 1;          // 빈 값은 방향과 상관없이 맨 아래
+    if(!b) return -1;
+    if(a.t!==b.t) return RANK[a.t]-RANK[b.t];
+    if(a.t==='n') return a.v-b.v;
+    return String(a.v).localeCompare(String(b.v),'ko',{numeric:true});
+  }
+  function sigOf(table){return [...(table.tHead?table.tHead.querySelectorAll('th'):[])].map(th=>th.textContent.trim()).join('|');}
+  function apply(table){
+    const key=table.dataset.sortable,st=STATE[key],sig=sigOf(table);
+    const valid=st&&st.sig===sig;
+    // 머리글 표시
+    if(table.tHead) table.tHead.querySelectorAll('th').forEach(th=>{
+      if(!th.textContent.trim()||th.hasAttribute('data-nosort')) return;
+      th.classList.add('th-sortable');
+      th.classList.remove('asc','desc');
+      if(valid&&st.col===th.cellIndex) th.classList.add(st.dir>0?'asc':'desc');
+    });
+    const tb=table.tBodies[0]; if(!tb) return;
+    const rows=[...tb.rows]; if(rows.length<2) return;
+    // "내역이 없습니다" 같은 안내 행은 건드리지 않는다
+    if(rows.some(r=>r.cells.length<=1||(r.cells[0]&&r.cells[0].colSpan>2))) return;
+    rows.forEach((r,i)=>{if(r._i0===undefined) r._i0=i;});
+    const keyed=rows.map(r=>({r,v:valid?cellVal(r.cells[st.col]):null}));
+    keyed.sort((x,y)=>{
+      if(valid){
+        const c=cmp(x.v,y.v);
+        if(c!==0) return (x.v&&y.v)?c*st.dir:c;
+      }
+      return x.r._i0-y.r._i0;
+    });
+    if(keyed.every((k,i)=>k.r===rows[i])) return;
+    const frag=document.createDocumentFragment();
+    keyed.forEach(k=>frag.appendChild(k.r));
+    tb.appendChild(frag);
+  }
+  let pending=false;
+  const root=document.getElementById('main-wrap')||document.body;
+  const mo=new MutationObserver(()=>schedule());
+  function run(){
+    mo.disconnect();
+    try{document.querySelectorAll('table[data-sortable]').forEach(apply);}
+    finally{mo.observe(root,{childList:true,subtree:true});}
+  }
+  function schedule(){
+    if(pending) return; pending=true;
+    requestAnimationFrame(()=>{pending=false;run();});
+  }
+  document.addEventListener('click',e=>{
+    const th=e.target.closest&&e.target.closest('th.th-sortable');
+    if(!th||e.target.closest('button,input,select,a')) return;
+    const table=th.closest('table[data-sortable]'); if(!table) return;
+    const key=table.dataset.sortable,col=th.cellIndex,sig=sigOf(table),st=STATE[key];
+    if(st&&st.sig===sig&&st.col===col){ if(st.dir>0) st.dir=-1; else delete STATE[key]; }
+    else STATE[key]={col,dir:1,sig};
+    run();
+  });
+  mo.observe(root,{childList:true,subtree:true});
+  window.__sortRefresh=run;     // 테스트·디버깅용
+})();
+</script>
 
 </body>
 </html>
