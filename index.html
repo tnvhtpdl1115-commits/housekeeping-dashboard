@@ -80,18 +80,18 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0ede8;min-height:100vh;c
 .ov-quick .qbadge{position:absolute;top:8px;right:12px;background:#A32D2D;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 6px}
 .ov-quick button{position:relative}
 
-/* 객실 현황 한 줄: 전체 · 시설 고장 · 기숙사 (판매가능 개념은 두지 않는다) */
-.ov-status{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.ov-st{background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:12px;padding:11px 16px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;display:flex;align-items:center;gap:10px;text-align:left;min-width:0;transition:border-color .15s}
-.ov-st:hover{border-color:#B8860B}
-.ov-st i{font-size:20px;color:#0f1f3d;flex:none}
-.ov-st-l{font-size:12px;color:#6b6b67;font-weight:500;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.ov-st-v{margin-left:auto;font-size:20px;font-weight:700;color:#0f1f3d;white-space:nowrap}
-.ov-st-v small{font-size:12px;font-weight:500;margin-left:2px;color:#6b6b67}
-.ov-st.bad{border-color:rgba(163,45,45,0.35);background:#fdf5f5}
-.ov-st.bad i,.ov-st.bad .ov-st-v{color:#A32D2D}
-.ov-st.ok i{color:#3B6D11}
-@media(max-width:600px){.ov-st{padding:9px 10px;gap:6px}.ov-st i{display:none}.ov-st-v{font-size:17px}}
+/* 객실 현황 한 줄: 전체 객실 N실 중 · 시설 고장 · 기숙사 → 판매 가능 (판매 가능 = 전체 - 고장/기숙사. 투숙 현황이 아닌 운영 기준) */
+.ov-status{display:flex;align-items:center;flex-wrap:wrap;gap:6px 0;background:#fff;border:1px solid rgba(0,0,0,0.08);border-radius:12px;padding:6px 8px;margin-bottom:14px}
+.ov-st-total{display:flex;align-items:baseline;gap:6px;padding:6px 14px;font-size:13px;color:#6b6b67;font-weight:500;white-space:nowrap}
+.ov-st-total b{font-size:20px;color:#0f1f3d;font-weight:700}
+.ov-st-total b small,.ov-st b small,.ov-st-sale b small{font-size:12px;font-weight:500;margin-left:2px;color:#6b6b67}
+.ov-st{display:flex;align-items:baseline;gap:7px;background:none;border:none;border-left:1px solid rgba(0,0,0,0.1);border-radius:0;padding:6px 18px;cursor:pointer;font-family:'Noto Sans KR',sans-serif;font-size:13px;color:#6b6b67;font-weight:500;white-space:nowrap}
+.ov-st b{font-size:20px;color:#0f1f3d;font-weight:700}
+.ov-st:hover{background:#faf7ef}
+.ov-st.bad b{color:#A32D2D}
+.ov-st-sale{margin-left:auto;display:flex;align-items:baseline;gap:8px;padding:7px 18px;border-radius:9px;background:#eef5e8;font-size:13px;color:#3B6D11;font-weight:600;white-space:nowrap}
+.ov-st-sale b{font-size:22px;font-weight:700;color:#2f5a0e}
+@media(max-width:900px){.ov-st-sale{margin-left:0}}
 .ov-grid2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 @media(max-width:900px){.ov-grid2{grid-template-columns:1fr}.ov-hero-greet{font-size:18px}}
 /* 홈(오늘) 격자: 왼쪽 1 : 오른쪽 2. 같은 줄의 카드는 높이가 항상 같고, 윗줄·아랫줄의 열 경계가 일치한다 */
@@ -2577,22 +2577,22 @@ function renderOvToday(){
     <div class="ov-hero-note"><i class="ti ti-sparkles"></i><span>${note}</span></div>`;
 
   // ── 객실 현황 한 줄 ──
-  // 시설 고장 = 미처리 시설 고장이 접수된 객실 수(같은 객실에 여러 건이어도 1실). 판매 가능 여부는 데이터가 없어 다루지 않는다.
+  // 시설 고장 = 미처리 시설 고장이 접수된 객실 수(같은 객실에 여러 건이어도 1실).
+  // 판매 가능 = 전체 - (고장 ∪ 기숙사). 고장이면서 기숙사인 객실은 한 번만 뺀다. 투숙 현황이 아니라 운영 기준이다.
   const stEl=document.getElementById('ov-status');
   if(stEl){
-    const brokenRooms=new Set(pending.filter(i=>i.type==='facility').map(i=>String(i.roomNo).trim()));
-    const nBroken=brokenRooms.size;
-    const nTotal=seoulRooms.length;
+    const seoulNos=new Set(seoulRooms.map(r=>String(r.no).trim()));
+    const nTotal=seoulNos.size;
+    const brokenSet=new Set(pending.filter(i=>i.type==='facility').map(i=>String(i.roomNo).trim()).filter(no=>seoulNos.has(no)));
+    const dormSet=new Set(dormRooms.map(r=>String(r.no).trim()));
+    const excl=new Set([...brokenSet,...dormSet]);
+    const nSale=nTotal?nTotal-[...excl].filter(no=>seoulNos.has(no)).length:0;
+    const n=v=>nTotal?v:'-';
     stEl.innerHTML=`
-      <button class="ov-st" onclick="swMain('rooms');swSub('rooms','seoul')" title="서울 객실 보기">
-        <i class="ti ti-building"></i><span class="ov-st-l">전체 객실</span>
-        <span class="ov-st-v">${nTotal?`${nTotal}<small>실</small>`:'-'}</span></button>
-      <button class="ov-st ${nBroken?'bad':'ok'}" onclick="goIssues('facility')" title="미처리 시설 고장이 접수된 객실">
-        <i class="ti ti-tool"></i><span class="ov-st-l">시설 고장</span>
-        <span class="ov-st-v">${nBroken}<small>실</small></span></button>
-      <button class="ov-st" onclick="goDorm()" title="기숙사 객실 보기">
-        <i class="ti ti-bed"></i><span class="ov-st-l">기숙사</span>
-        <span class="ov-st-v">${dormRooms.length}<small>실</small></span></button>`;
+      <div class="ov-st-total">전체 객실 <b>${nTotal?nTotal:'-'}${nTotal?'<small>실</small>':''}</b> 중</div>
+      <button class="ov-st ${brokenSet.size?'bad':''}" onclick="goIssues('facility')" title="미처리 시설 고장이 접수된 객실 (눌러서 보기)">시설 고장 <b>${n(brokenSet.size)}${nTotal?'<small>실</small>':''}</b></button>
+      <button class="ov-st" onclick="goDorm()" title="기숙사 객실 (눌러서 보기)">기숙사 <b>${n(dormRooms.length)}${nTotal?'<small>실</small>':''}</b></button>
+      <div class="ov-st-sale" title="전체 객실 - 시설 고장 - 기숙사. 오늘 밤 빈 객실 수가 아니라 운영 기준입니다.">판매 가능 <b>${n(nSale)}${nTotal?'<small>실</small>':''}</b></div>`;
   }
 
   // ── 바로가기 ──
