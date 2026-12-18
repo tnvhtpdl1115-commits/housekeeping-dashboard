@@ -80,7 +80,16 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0ede8;min-height:100vh;c
 .ov-quick .qbadge{position:absolute;top:8px;right:12px;background:#A32D2D;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 6px}
 .ov-quick button{position:relative}
 
-#ho-content[readonly]{background:#f5f5f4;color:#1a1a18;cursor:default}
+.ho-item{border:1px solid rgba(0,0,0,0.1);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.ho-item.done{background:#f6faf2;border-color:#cfe3bf}
+.ho-item-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ho-no{background:#0f1f3d;color:#fff;border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none}
+.ho-chip{font-size:11px;border-radius:10px;padding:1px 8px;background:#f0ede8;color:#6b6b68}
+.ho-chip.ok{background:#E3F0D8;color:#3B6D11}
+.ho-chip.mid{background:#FFF1D6;color:#854F0B}
+textarea.ho-text{width:100%;resize:none;overflow:hidden;min-height:72px;font-size:14px;line-height:1.65;font-family:'Noto Sans KR',sans-serif}
+textarea.ho-text[readonly]{background:#f5f5f4;color:#1a1a18;cursor:default}
+.ho-notes{margin:8px 0 0 8px;padding-left:10px;border-left:2px solid #d9e6cc}
 /* 표 머리글 정렬(오름/내림차순) */
 th.th-sortable{cursor:pointer;user-select:none;white-space:nowrap}
 th.th-sortable:hover{color:#B8860B}
@@ -606,18 +615,13 @@ tr:hover td{background:#fafaf8}
       </span>
     </div>
     <div id="ho-perm-note" style="font-size:12px;margin-bottom:8px"></div>
-    <div class="fg"><label>인수인계 내용</label><textarea id="ho-content" rows="14" placeholder="다음 근무자에게 전달할 내용을 입력하세요" style="width:100%;resize:vertical;min-height:300px;font-size:14px;line-height:1.65;font-family:'Noto Sans KR',sans-serif"></textarea></div>
+    <div id="ho-items"></div>
+    <div id="ho-items-actions" style="display:flex;align-items:center;gap:10px;margin:4px 0 8px;flex-wrap:wrap">
+      <button class="btn-s" id="ho-add-item" onclick="hoAddItem()"><i class="ti ti-plus"></i> 항목 추가</button>
+      <span style="font-size:11px;color:#9b9b97">Enter는 줄바꿈, 다음 번호 항목은 Ctrl+Enter 또는 [항목 추가]</span>
+    </div>
     <div id="ho-read-info" style="font-size:12px;color:#6b6b68;margin:8px 0"></div>
     <div class="btn-row"><button class="btn-s" onclick="closeModal('handover-modal')">닫기</button><button class="btn-p" id="ho-save-btn" onclick="saveHandover()"><i class="ti ti-device-floppy"></i> 저장</button></div>
-    <div id="ho-comment-section" style="margin-top:16px;border-top:1px solid #eee;padding-top:14px;display:none">
-      <div style="font-size:13px;font-weight:700;color:#1a1a18;margin-bottom:4px"><i class="ti ti-checklist" style="color:#3B6D11"></i> 처리 내용</div>
-      <div style="font-size:11px;color:#9b9b97;margin-bottom:10px">인수인계 내용을 어떻게 처리했는지 적어 주세요. 누구나 남길 수 있고, 삭제는 쓴 사람만 할 수 있습니다.</div>
-      <div id="ho-comment-list" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;margin-bottom:10px"></div>
-      <div style="display:flex;gap:6px;align-items:flex-end">
-        <textarea id="ho-comment-input" rows="3" placeholder="예) 1201호 샤워기 교체 완료, 담당 업체에 영수증 전달함 (Ctrl+Enter로 등록)" style="flex:1;resize:vertical;font-size:13px;line-height:1.55;font-family:'Noto Sans KR',sans-serif" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();addHoComment();}"></textarea>
-        <button class="btn-p" id="ho-comment-btn" onclick="addHoComment()" style="white-space:nowrap;padding:8px 16px">등록</button>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -2010,7 +2014,7 @@ function renderHandover(){
         ${off.length>0?`<span style="font-size:11px;color:#A32D2D;margin-left:6px">휴무: ${off.join(', ')}</span>`:''}
       </td>
       <td style="padding:8px 12px;text-align:center">
-        ${ho&&ho.content?`<button class="btn-i" style="color:#185FA5;white-space:nowrap" onclick="openHandoverModal('${dateStr}')"><i class="ti ti-file-text"></i> 보기${ho.comments&&ho.comments.length>0?` <span title="처리 내용 ${ho.comments.length}건" style="background:#3B6D11;color:#fff;border-radius:8px;padding:0 5px;font-size:10px">처리 ${ho.comments.length}</span>`:''}</button><div style="font-size:10px;color:#9b9b97;margin-top:2px">${hoEsc(ho.writer||'')}</div>`:`<button class="btn-i" onclick="openHandoverModal('${dateStr}')" style="color:#9b9b97"><i class="ti ti-plus"></i> 작성</button>`}
+        ${ho&&ho.content?`<button class="btn-i" style="color:#185FA5;white-space:nowrap" onclick="openHandoverModal('${dateStr}')"><i class="ti ti-file-text"></i> 보기${hoBadge(ho)}</button><div style="font-size:10px;color:#9b9b97;margin-top:2px">${hoEsc(ho.writer||'')}</div>`:`<button class="btn-i" onclick="openHandoverModal('${dateStr}')" style="color:#9b9b97"><i class="ti ti-plus"></i> 작성</button>`}
       </td>
       <td style="padding:8px 12px;text-align:center">
         ${ho&&ho.content?renderReadStatus(dateStr,ho):'<span style="color:#ddd">-</span>'}
@@ -2141,7 +2145,38 @@ async function hoMutate(fn){
   return true;
 }
 
+// ── 인수인계 항목(번호) 구조 ──
+// handovers[날짜] = { content(항목을 이어 붙인 글: 다른 화면 호환용), writer, readBy, ts,
+//                     items:[{id,text,done,doneBy,doneAt,notes:[{name,text,time,ts}]}] }
+// 예전 글(items 없음)은 content 전체를 1번 항목으로, 예전 코멘트는 그 항목의 처리 답변으로 본다.
+function hoNewId(){return 'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);}
+function hoItemsOf(ho){
+  if(!ho) return [];
+  if(Array.isArray(ho.items)) return ho.items;
+  return ho.content?[{id:'i1',text:ho.content,done:false,notes:(ho.comments||[]).slice()}]:[];
+}
+function ensureItems(ho){           // 저장용: 예전 글을 items 구조로 바꾼다
+  if(!Array.isArray(ho.items)){ ho.items=hoItemsOf(ho).map(i=>({...i,notes:(i.notes||[]).slice()})); delete ho.comments; }
+  ho.items.forEach(i=>{if(!i.notes)i.notes=[];});
+  return ho.items;
+}
+function hoJoin(items){
+  const t=items.filter(i=>i.text);
+  return t.length===1?t[0].text:t.map((i,n)=>`${n+1}. ${i.text}`).join('\n');
+}
+function hoStats(ho){
+  const it=hoItemsOf(ho);
+  return {total:it.length,done:it.filter(i=>i.done).length,notes:it.reduce((a,i)=>a+(i.notes||[]).length,0)};
+}
+function hoBadge(ho){
+  const s=hoStats(ho);
+  if(s.total<=1&&!s.notes&&!s.done) return '';
+  const all=s.total>0&&s.done===s.total;
+  return ` <span title="처리 완료 ${s.done}/${s.total}항목 · 처리 답변 ${s.notes}건" style="background:${all?'#3B6D11':'#B8860B'};color:#fff;border-radius:8px;padding:0 5px;font-size:10px">완료 ${s.done}/${s.total}</span>`;
+}
+
 let currentHoDate=null;
+let hoDraft=[];                      // 작성자가 편집 중인 항목 글 [{id,text}] — 저장 전까지는 화면에만 있다
 function openHandoverModal(dateStr){
   currentHoDate=dateStr;
   const workersToday=getWorkersForDate(dateStr);
@@ -2150,31 +2185,29 @@ function openHandoverModal(dateStr){
   const dow=['일','월','화','수','목','금','토'][new Date(dateStr).getDay()];
   document.getElementById('ho-modal-date').textContent=`${parseInt(m)}월 ${parseInt(d)}일 (${dow}) · 근무자: ${workersToday.join(', ')||'없음'}`;
   buildHoMeSelects();
-  document.getElementById('ho-content').value=(handovers[dateStr]||{}).content||'';
-  document.getElementById('ho-comment-input').value='';
+  const items=hoItemsOf(handovers[dateStr]);
+  hoDraft=items.length?items.map(i=>({id:i.id,text:i.text})):[{id:hoNewId(),text:''}];
   openModal('handover-modal');
   applyHoPerm();
 }
 
-// 권한에 따라 입력 가능 여부·안내 문구를 맞춘다 (내 이름을 바꿀 때도 다시 호출)
+// 권한·안내 문구·항목 화면을 다시 그린다 (내 이름을 바꿀 때도 호출)
 function applyHoPerm(){
   const dateStr=currentHoDate; if(!dateStr) return;
   const ho=handovers[dateStr]||{};
   const me=getHoMe();
   const isNew=!ho.content;
   const can=canEditHo(ho);
-  const wv=document.getElementById('ho-writer-view');
-  wv.textContent=isNew?(me||'(내 이름을 선택하세요)'):(ho.writer||'(미기재)');
-  const ta=document.getElementById('ho-content');
-  ta.readOnly=!can;
+  document.getElementById('ho-writer-view').textContent=isNew?(me||'(내 이름을 선택하세요)'):(ho.writer||'(미기재)');
   document.getElementById('ho-save-btn').style.display=can?'':'none';
+  document.getElementById('ho-items-actions').style.display=can?'flex':'none';
   const note=document.getElementById('ho-perm-note');
   if(!me){
     note.style.color='#A32D2D';
-    note.textContent='먼저 오른쪽 위에서 "내 이름"을 선택하세요. 이름을 선택해야 작성·수정·처리 내용 등록을 할 수 있습니다.';
+    note.textContent='먼저 오른쪽 위에서 "내 이름"을 선택하세요. 이름을 선택해야 작성·수정·처리 답변 등록을 할 수 있습니다.';
   } else if(!can){
     note.style.color='#854F0B';
-    note.textContent=`작성자(${ho.writer})만 인수인계 내용을 수정할 수 있습니다. 처리한 내용은 아래 "처리 내용"에 남겨 주세요.`;
+    note.textContent=`작성자(${ho.writer})만 인수인계 항목을 수정할 수 있습니다. 처리한 내용은 각 항목 아래에 답변으로 남겨 주세요.`;
   } else if(!isNew && ho.writer&&ho.writer!==me){
     note.style.color='#6b6b68';
     note.textContent='작성자가 근무자 명단에 없어 누구나 수정할 수 있는 글입니다.';
@@ -2185,69 +2218,126 @@ function applyHoPerm(){
   } else if(ho.content){
     readInfo.innerHTML='<span style="color:#9b9b97">아직 확인한 근무자가 없습니다</span>';
   } else readInfo.innerHTML='';
-  // 처리 내용 영역: 인수인계가 이미 저장된 경우에만 표시
-  const sec=document.getElementById('ho-comment-section');
-  sec.style.display=ho.content?'block':'none';
-  document.getElementById('ho-comment-btn').disabled=!me;
-  if(ho.content) renderHoComments(dateStr);
+  renderHoItems();
 }
 
-function renderHoComments(dateStr){
-  const ho=handovers[dateStr]||{};
-  const comments=ho.comments||[];
-  const me=getHoMe();
-  const list=document.getElementById('ho-comment-list');
-  if(!list)return;
-  if(comments.length===0){
-    list.innerHTML='<div style="font-size:12px;color:#bbb;text-align:center;padding:8px">아직 처리 내용이 없습니다</div>';
-    return;
-  }
-  list.innerHTML=comments.map((c,i)=>`<div style="background:#f3f8ee;border-left:3px solid #3B6D11;border-radius:8px;padding:8px 10px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-      <span style="font-size:12px;font-weight:700;color:#3B6D11">${hoEsc(c.name)}</span>
-      <span style="display:flex;align-items:center;gap:6px">
-        <span style="font-size:10px;color:#9b9b97">${hoEsc(c.time)}</span>
-        ${c.name===me?`<button class="btn-i d" style="font-size:10px;padding:1px 5px" title="내가 쓴 처리 내용 삭제" onclick="deleteHoComment('${dateStr}',${i})"><i class="ti ti-x"></i></button>`:''}
-      </span>
-    </div>
-    <div style="font-size:13px;color:#1a1a18;white-space:pre-wrap;word-break:break-word;line-height:1.55">${hoEsc(c.text)}</div>
-  </div>`).join('');
-  list.scrollTop=list.scrollHeight;
+function hoAutosize(el){el.style.height='auto';el.style.height=Math.max(72,el.scrollHeight+2)+'px';}
+function hoDraftInput(id,el){
+  const d=hoDraft.find(x=>x.id===id); if(d) d.text=el.value;
+  hoAutosize(el);
 }
 
-async function addHoComment(){
-  if(!currentHoDate)return;
+function renderHoItems(){
+  const date=currentHoDate; if(!date) return;
+  const ho=handovers[date]||{};
+  const saved=new Map(hoItemsOf(ho).map(i=>[i.id,i]));
+  const me=getHoMe(), can=canEditHo(ho);
+  const box=document.getElementById('ho-items'); if(!box) return;
+  box.innerHTML=hoDraft.map((d,n)=>{
+    const it=saved.get(d.id);
+    const notes=it?(it.notes||[]):[];
+    let chip;
+    if(!it) chip='<span class="ho-chip">새 항목 · 저장 후 답변 가능</span>';
+    else if(it.done) chip=`<span class="ho-chip ok">✓ 처리 완료${it.doneBy?` · ${hoEsc(it.doneBy)}`:''}${it.doneAt?` ${hoEsc(it.doneAt)}`:''}</span>`;
+    else if(notes.length) chip='<span class="ho-chip mid">답변 있음 · 아직 완료 아님</span>';
+    else chip='<span class="ho-chip">미처리</span>';
+    const rm=can&&hoDraft.length>1?`<button class="btn-i d" style="margin-left:auto" title="이 항목 삭제" onclick="hoRemoveItem('${d.id}')"><i class="ti ti-trash"></i></button>`:'';
+    const noteHtml=it?`
+      <div class="ho-notes">
+        ${notes.length?notes.map((c,i)=>`<div style="background:#f3f8ee;border-radius:8px;padding:7px 10px;margin-bottom:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+            <span style="font-size:12px;font-weight:700;color:#3B6D11">${hoEsc(c.name)}</span>
+            <span style="display:flex;align-items:center;gap:6px"><span style="font-size:10px;color:#9b9b97">${hoEsc(c.time)}</span>
+            ${c.name===me?`<button class="btn-i d" style="font-size:10px;padding:1px 5px" title="내가 쓴 답변 삭제" onclick="hoDeleteNote('${d.id}',${i})"><i class="ti ti-x"></i></button>`:''}</span>
+          </div>
+          <div style="font-size:13px;color:#1a1a18;white-space:pre-wrap;word-break:break-word;line-height:1.55">${hoEsc(c.text)}</div></div>`).join(''):'<div style="font-size:12px;color:#bbb;padding:2px 0 6px">아직 처리 답변이 없습니다</div>'}
+        <div style="display:flex;gap:6px;align-items:flex-end">
+          <textarea id="ho-note-${d.id}" rows="2" placeholder="어떻게 처리했는지 적어 주세요 (Enter 줄바꿈 · Ctrl+Enter 등록)" ${me?'':'disabled'} style="flex:1;resize:vertical;font-size:13px;line-height:1.5;font-family:'Noto Sans KR',sans-serif" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();hoAddNote('${d.id}');}"></textarea>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            <button class="btn-p" ${me?'':'disabled'} style="white-space:nowrap;padding:6px 14px" onclick="hoAddNote('${d.id}')">답변 등록</button>
+            ${it.done
+              ?((me&&(me===it.doneBy||me===ho.writer||can))?`<button class="btn-s" style="white-space:nowrap;font-size:12px" onclick="hoToggleDone('${d.id}')">완료 취소</button>`:'')
+              :`<button class="btn-s" ${me?'':'disabled'} style="white-space:nowrap;font-size:12px;color:#3B6D11" onclick="hoToggleDone('${d.id}')">✓ 처리 완료</button>`}
+          </div>
+        </div>
+      </div>`:'';
+    return `<div class="ho-item${it&&it.done?' done':''}">
+      <div class="ho-item-h"><span class="ho-no">${n+1}</span>${chip}${rm}</div>
+      <textarea class="ho-text" ${can?'':'readonly'} placeholder="${n===0?'다음 근무자에게 전달할 내용을 입력하세요':'이 항목의 내용을 입력하세요'}" oninput="hoDraftInput('${d.id}',this)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();hoAddItem(${n});}">${hoEsc(d.text)}</textarea>
+      ${noteHtml}
+    </div>`;
+  }).join('');
+  box.querySelectorAll('textarea.ho-text').forEach(hoAutosize);
+}
+
+function hoAddItem(afterIdx){
+  const ho=handovers[currentHoDate]||{};
+  if(!canEditHo(ho)) return;
+  const at=(afterIdx==null||afterIdx>=hoDraft.length)?hoDraft.length:afterIdx+1;
+  hoDraft.splice(at,0,{id:hoNewId(),text:''});
+  renderHoItems();
+  const box=document.getElementById('ho-items');
+  const el=box.querySelectorAll('textarea.ho-text')[at]; if(el) el.focus();
+}
+function hoRemoveItem(id){
+  const ho=handovers[currentHoDate]||{};
+  if(!canEditHo(ho)||hoDraft.length<2) return;
+  const it=hoItemsOf(ho).find(i=>i.id===id);
+  const n=it?(it.notes||[]).length:0;
+  if(n&&!confirm(`이 항목에는 처리 답변이 ${n}건 있습니다.\n삭제(저장)하면 답변도 함께 사라집니다. 계속할까요?`)) return;
+  hoDraft=hoDraft.filter(d=>d.id!==id);
+  renderHoItems();
+}
+
+async function hoAddNote(itemId){
   const me=getHoMe();
   if(!me){alert('먼저 "내 이름"을 선택하세요.');return;}
-  const input=document.getElementById('ho-comment-input');
-  const text=input.value.trim();
-  if(!text)return;
+  const input=document.getElementById('ho-note-'+itemId);
+  const text=input?input.value.trim():'';
+  if(!text) return;
+  const date=currentHoDate; let gone=false;
+  const ok=await hoMutate(h=>{
+    const ho=h[date]; if(!ho) return false;
+    const it=ensureItems(ho).find(i=>i.id===itemId);
+    if(!it){gone=true;return false;}
+    it.notes.push({name:me,text,time:nowT(),ts:new Date().toISOString()});
+  });
+  if(gone) alert('그 사이 작성자가 이 항목을 삭제했습니다. 화면을 새로 고칩니다.');
+  if(!ok&&!gone) return;
+  renderHoItems(); renderHandover(); renderOverview();
+}
+async function hoDeleteNote(itemId,idx){
+  const me=getHoMe();
+  const it=hoItemsOf(handovers[currentHoDate]).find(i=>i.id===itemId);
+  const target=it&&(it.notes||[])[idx];
+  if(!target||target.name!==me) return;
   const date=currentHoDate;
   const ok=await hoMutate(h=>{
     const ho=h[date]; if(!ho) return false;
-    if(!ho.comments) ho.comments=[];
-    ho.comments.push({name:me,text,time:nowT(),ts:new Date().toISOString()});
-  });
-  if(!ok) return;
-  input.value='';
-  renderHoComments(date);
-  renderHandover();renderOverview();
-}
-
-async function deleteHoComment(dateStr,idx){
-  const me=getHoMe();
-  const target=(handovers[dateStr]&&handovers[dateStr].comments||[])[idx];
-  if(!target||target.name!==me)return;
-  const ok=await hoMutate(h=>{
-    const ho=h[dateStr]; if(!ho||!ho.comments) return false;
-    // 최신 목록에서 같은 글(쓴 사람·시각 일치)을 찾아 지운다
-    const k=ho.comments.findIndex(c=>c.ts===target.ts&&c.name===me&&c.text===target.text);
+    const x=ensureItems(ho).find(i=>i.id===itemId); if(!x) return false;
+    const k=x.notes.findIndex(c=>c.ts===target.ts&&c.name===me&&c.text===target.text);
     if(k<0) return false;
-    ho.comments.splice(k,1);
+    x.notes.splice(k,1);
   });
   if(!ok) return;
-  renderHoComments(dateStr);
-  renderHandover();renderOverview();
+  renderHoItems(); renderHandover(); renderOverview();
+}
+async function hoToggleDone(itemId){
+  const me=getHoMe();
+  if(!me){alert('먼저 "내 이름"을 선택하세요.');return;}
+  const date=currentHoDate; let denied=false;
+  const ok=await hoMutate(h=>{
+    const ho=h[date]; if(!ho) return false;
+    const it=ensureItems(ho).find(i=>i.id===itemId); if(!it) return false;
+    if(it.done){
+      // 완료 취소는 완료 표시한 사람이나 작성자만
+      if(!(me===it.doneBy||me===ho.writer||!workers.includes(ho.writer))){denied=true;return false;}
+      it.done=false; delete it.doneBy; delete it.doneAt;
+    } else { it.done=true; it.doneBy=me; it.doneAt=nowT(); }
+  });
+  if(denied) alert('완료 취소는 완료 표시한 사람이나 작성자만 할 수 있습니다.');
+  if(!ok) return;
+  renderHoItems(); renderHandover(); renderOverview();
 }
 
 async function saveHandover(){
@@ -2255,14 +2345,22 @@ async function saveHandover(){
   const date=currentHoDate;
   const me=getHoMe();
   if(!me){alert('먼저 "내 이름"을 선택하세요.');return;}
-  const content=document.getElementById('ho-content').value.trim();
-  if(!content){alert('인수인계 내용을 입력하세요.');return;}
+  const draft=hoDraft.map(d=>({id:d.id,text:d.text.trim()})).filter(d=>d.text);
+  if(!draft.length){alert('인수인계 내용을 입력하세요.');return;}
   let denied='';
   const ok=await hoMutate(h=>{
     const cur=h[date]||{};
     // 저장 직전에 다시 확인: 그 사이 다른 사람이 쓴 글이면 막는다
     if(cur.content&&cur.writer&&cur.writer!==me&&workers.includes(cur.writer)){denied=cur.writer;return false;}
-    h[date]={...cur,content,writer:cur.writer||me,readBy:cur.readBy||[],comments:cur.comments||[],ts:new Date().toISOString()};
+    ensureItems(cur);
+    const byId=new Map(cur.items.map(i=>[i.id,i]));
+    // 글은 내가 쓴 대로, 처리 답변·완료 표시는 DB의 최신 값을 그대로 유지한다
+    cur.items=draft.map(d=>{const old=byId.get(d.id);return old?{...old,text:d.text}:{id:d.id,text:d.text,done:false,notes:[]};});
+    cur.content=hoJoin(cur.items);
+    cur.writer=cur.writer||me;
+    cur.readBy=cur.readBy||[];
+    cur.ts=new Date().toISOString();
+    h[date]=cur;
   });
   if(denied){alert(`이 인수인계는 ${denied}님이 작성해서 수정할 수 없습니다.`);applyHoPerm();return;}
   if(!ok) return;
@@ -2727,13 +2825,16 @@ function renderOvToday(){
     const ho=handovers[todayKey];
     if(ho&&ho.content){
       const readBy=ho.readBy||[];
-      const cmt=(ho.comments||[]).length;
+      const hs=hoStats(ho), hitems=hoItemsOf(ho);
       hoEl.innerHTML=`
         <div style="cursor:pointer;flex:1" onclick="swMain('handover')">
-          <div style="font-size:13px;line-height:1.55;color:#1a1a18;margin-bottom:8px;white-space:pre-wrap;max-height:220px;overflow:auto">${esc(ho.content)}</div>
-          <div style="display:flex;gap:10px;font-size:11px;color:#6b6b68">
+          <div style="font-size:13px;line-height:1.55;color:#1a1a18;margin-bottom:8px;max-height:220px;overflow:auto">${hitems.length>1||hitems[0]&&(hitems[0].done||(hitems[0].notes||[]).length)
+            ?hitems.map((i,n)=>`<div style="display:flex;gap:6px;margin-bottom:4px"><span style="flex:none;font-weight:700;color:${i.done?'#3B6D11':'#B8860B'}">${i.done?'✓':(n+1)+'.'}</span><span style="white-space:pre-wrap;${i.done?'color:#6b6b68;text-decoration:line-through;text-decoration-color:#bbb':''}">${esc(i.text)}</span></div>`).join('')
+            :`<div style="white-space:pre-wrap">${esc(ho.content)}</div>`}</div>
+          <div style="display:flex;gap:10px;font-size:11px;color:#6b6b68;flex-wrap:wrap">
             ${readBy.length?`<span style="color:#3B6D11">확인 ${readBy.length}명</span>`:'<span style="color:#A32D2D">아직 확인한 사람 없음</span>'}
-            ${cmt?`<span style="color:#3B6D11">처리 ${cmt}건</span>`:''}
+            ${hs.total>1||hs.done||hs.notes?`<span style="color:${hs.done===hs.total?'#3B6D11':'#B8860B'}">처리 완료 ${hs.done}/${hs.total}</span>`:''}
+            ${hs.notes?`<span>답변 ${hs.notes}건</span>`:''}
           </div>
         </div>`;
     } else {
