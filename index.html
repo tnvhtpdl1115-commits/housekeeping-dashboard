@@ -80,6 +80,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0ede8;min-height:100vh;c
 .ov-quick .qbadge{position:absolute;top:8px;right:12px;background:#A32D2D;color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 6px}
 .ov-quick button{position:relative}
 
+#ho-content[readonly]{background:#f5f5f4;color:#1a1a18;cursor:default}
 /* 표 머리글 정렬(오름/내림차순) */
 th.th-sortable{cursor:pointer;user-select:none;white-space:nowrap}
 th.th-sortable:hover{color:#B8860B}
@@ -526,6 +527,9 @@ tr:hover td{background:#fafaf8}
     <select id="ho-month-sel" onchange="renderHandover()" style="font-size:14px;font-weight:700;padding:6px 14px;border-radius:8px;border:none;background:#1a3a5f;color:#ffffff;font-family:'Noto Sans KR',sans-serif;cursor:pointer;min-width:130px"></select>
     <span id="ho-month-badge" style="font-size:28px;font-weight:800;color:#1a3a5f;letter-spacing:-1px;line-height:1"></span>
     <div style="flex:1"></div>
+    <label style="font-size:12px;color:#6b6b68;display:flex;align-items:center;gap:6px">내 이름
+      <select id="ho-me-top" onchange="setHoMe(this.value)" style="font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid rgba(0,0,0,0.18);min-width:110px"></select>
+    </label>
     <button class="btn-s" onclick="openWorkerModal()"><i class="ti ti-users"></i> 근무자 관리</button>
     <button class="btn-s" onclick="openDayoffModal()"><i class="ti ti-calendar-off"></i> 휴무 입력</button>
   </div>
@@ -538,7 +542,7 @@ tr:hover td{background:#fafaf8}
             <th style="text-align:left;padding:9px 12px;width:130px">날짜</th>
             <th style="text-align:left;padding:9px 12px;width:90px">요일</th>
             <th style="text-align:left;padding:9px 12px">근무자</th>
-            <th style="text-align:center;padding:9px 12px;width:100px">인수인계</th>
+            <th style="text-align:center;padding:9px 12px;width:140px">인수인계</th>
             <th style="text-align:center;padding:9px 12px;width:120px">확인</th>
           </tr>
         </thead>
@@ -592,20 +596,26 @@ tr:hover td{background:#fafaf8}
 
 <!-- 모달: 인수인계 작성/보기 -->
 <div class="modal-bg" id="handover-modal">
-  <div class="modal" style="max-width:560px">
+  <div class="modal" style="max-width:920px;width:96vw;max-height:92vh;overflow-y:auto">
     <h3 id="ho-modal-title">인수인계</h3>
     <div id="ho-modal-date" style="font-size:12px;color:#6b6b68;margin-bottom:10px"></div>
-    <div class="fg"><label>작성자</label><select id="ho-writer"></select></div>
-    <div class="fg"><label>인수인계 내용</label><textarea id="ho-content" rows="6" placeholder="다음 근무자에게 전달할 내용을 입력하세요" style="width:100%;resize:vertical"></textarea></div>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#f7f6f4;border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:13px">
+      <span>작성자 <b id="ho-writer-view" style="color:#0f1f3d"></b></span>
+      <span style="margin-left:auto;display:flex;align-items:center;gap:6px">내 이름
+        <select id="ho-me-sel" onchange="setHoMe(this.value)" style="font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid rgba(0,0,0,0.18)"></select>
+      </span>
+    </div>
+    <div id="ho-perm-note" style="font-size:12px;margin-bottom:8px"></div>
+    <div class="fg"><label>인수인계 내용</label><textarea id="ho-content" rows="14" placeholder="다음 근무자에게 전달할 내용을 입력하세요" style="width:100%;resize:vertical;min-height:300px;font-size:14px;line-height:1.65;font-family:'Noto Sans KR',sans-serif"></textarea></div>
     <div id="ho-read-info" style="font-size:12px;color:#6b6b68;margin:8px 0"></div>
-    <div class="btn-row"><button class="btn-s" onclick="closeModal('handover-modal')">닫기</button><button class="btn-p" onclick="saveHandover()"><i class="ti ti-device-floppy"></i> 저장</button></div>
+    <div class="btn-row"><button class="btn-s" onclick="closeModal('handover-modal')">닫기</button><button class="btn-p" id="ho-save-btn" onclick="saveHandover()"><i class="ti ti-device-floppy"></i> 저장</button></div>
     <div id="ho-comment-section" style="margin-top:16px;border-top:1px solid #eee;padding-top:14px;display:none">
-      <div style="font-size:13px;font-weight:700;color:#1a1a18;margin-bottom:10px"><i class="ti ti-messages" style="color:#185FA5"></i> 코멘트</div>
-      <div id="ho-comment-list" style="display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;margin-bottom:10px"></div>
-      <div style="display:flex;gap:6px;align-items:flex-start">
-        <select id="ho-comment-writer" style="width:110px;font-size:12px;padding:7px 8px;border-radius:8px;border:1px solid rgba(0,0,0,0.18)"></select>
-        <input type="text" id="ho-comment-input" placeholder="코멘트 입력..." style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();addHoComment();}">
-        <button class="btn-p" onclick="addHoComment()" style="white-space:nowrap;padding:7px 14px">등록</button>
+      <div style="font-size:13px;font-weight:700;color:#1a1a18;margin-bottom:4px"><i class="ti ti-checklist" style="color:#3B6D11"></i> 처리 내용</div>
+      <div style="font-size:11px;color:#9b9b97;margin-bottom:10px">인수인계 내용을 어떻게 처리했는지 적어 주세요. 누구나 남길 수 있고, 삭제는 쓴 사람만 할 수 있습니다.</div>
+      <div id="ho-comment-list" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;margin-bottom:10px"></div>
+      <div style="display:flex;gap:6px;align-items:flex-end">
+        <textarea id="ho-comment-input" rows="3" placeholder="예) 1201호 샤워기 교체 완료, 담당 업체에 영수증 전달함 (Ctrl+Enter로 등록)" style="flex:1;resize:vertical;font-size:13px;line-height:1.55;font-family:'Noto Sans KR',sans-serif" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();addHoComment();}"></textarea>
+        <button class="btn-p" id="ho-comment-btn" onclick="addHoComment()" style="white-space:nowrap;padding:8px 16px">등록</button>
       </div>
     </div>
   </div>
@@ -1970,6 +1980,7 @@ function getWorkersForDate(dateStr){
 
 function renderHandover(){
   buildHoMonthSel();
+  buildHoMeSelects();
   const month=getHoMonth();
   const [y,m]=month.split('-').map(Number);
   const daysInMonth=new Date(y,m,0).getDate();
@@ -1999,7 +2010,7 @@ function renderHandover(){
         ${off.length>0?`<span style="font-size:11px;color:#A32D2D;margin-left:6px">휴무: ${off.join(', ')}</span>`:''}
       </td>
       <td style="padding:8px 12px;text-align:center">
-        ${ho&&ho.content?`<button class="btn-i" style="color:#185FA5" onclick="openHandoverModal('${dateStr}')"><i class="ti ti-file-text"></i> 보기${ho.comments&&ho.comments.length>0?` <span style="background:#185FA5;color:#fff;border-radius:8px;padding:0 5px;font-size:10px">${ho.comments.length}</span>`:''}</button>`:`<button class="btn-i" onclick="openHandoverModal('${dateStr}')" style="color:#9b9b97"><i class="ti ti-plus"></i> 작성</button>`}
+        ${ho&&ho.content?`<button class="btn-i" style="color:#185FA5;white-space:nowrap" onclick="openHandoverModal('${dateStr}')"><i class="ti ti-file-text"></i> 보기${ho.comments&&ho.comments.length>0?` <span title="처리 내용 ${ho.comments.length}건" style="background:#3B6D11;color:#fff;border-radius:8px;padding:0 5px;font-size:10px">처리 ${ho.comments.length}</span>`:''}</button><div style="font-size:10px;color:#9b9b97;margin-top:2px">${hoEsc(ho.writer||'')}</div>`:`<button class="btn-i" onclick="openHandoverModal('${dateStr}')" style="color:#9b9b97"><i class="ti ti-plus"></i> 작성</button>`}
       </td>
       <td style="padding:8px 12px;text-align:center">
         ${ho&&ho.content?renderReadStatus(dateStr,ho):'<span style="color:#ddd">-</span>'}
@@ -2092,116 +2103,191 @@ function renderDayoffList(){
   ).join('');
 }
 
+// ── 인수인계 작성자·처리 내용 ──
+// 로그인은 모두 같은 계정일 수 있어서 "누가 쓰는지"는 '내 이름'(브라우저에 저장)으로 구분한다.
+// 인수인계 내용은 작성자(writer)만 수정하고, 처리 내용(comments 배열 재사용)은 누구나 남기며 삭제는 쓴 사람만 한다.
+function getHoMe(){
+  let n='';try{n=localStorage.getItem('ho_me')||'';}catch(e){}
+  return workers.includes(n)?n:'';
+}
+function setHoMe(n){
+  try{if(n)localStorage.setItem('ho_me',n);else localStorage.removeItem('ho_me');}catch(e){}
+  buildHoMeSelects();
+  if(currentHoDate&&document.getElementById('handover-modal').classList.contains('open')) applyHoPerm();
+  renderHandover();
+}
+function buildHoMeSelects(){
+  const me=getHoMe();
+  const opts='<option value="">선택하세요</option>'+workers.map(w=>`<option value="${w}"${w===me?' selected':''}>${w}</option>`).join('');
+  ['ho-me-sel','ho-me-top'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=opts;});
+}
+function hoEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+// 수정 권한: 새로 쓰는 중이거나, 작성자 본인이거나, 작성자가 근무자 명단에서 빠진 옛 글일 때
+function canEditHo(ho){
+  const me=getHoMe();
+  if(!me) return false;
+  if(!ho||!ho.content) return true;
+  return !ho.writer||ho.writer===me||!workers.includes(ho.writer);
+}
+// 다른 기기에서 방금 바뀐 내용을 덮어쓰지 않도록, 저장 직전에 최신 값을 읽어 그 날짜만 고친다
+async function hoMutate(fn){
+  try{
+    const {data}=await supa.from('settings').select('value').eq('key','ho_handovers');
+    if(data&&data[0]&&data[0].value) handovers=data[0].value;
+  }catch(e){}
+  if(fn(handovers)===false) return false;
+  const {error}=await supa.from('settings').upsert({key:'ho_handovers',value:handovers,updated_at:new Date().toISOString()},{onConflict:'key'});
+  if(error){showToast('⚠️ 저장 실패',`인수인계가 DB에 저장되지 않았습니다 (${error.message||'오류'})`,'red',9000);return false;}
+  return true;
+}
+
 let currentHoDate=null;
 function openHandoverModal(dateStr){
   currentHoDate=dateStr;
-  const ho=handovers[dateStr]||{};
   const workersToday=getWorkersForDate(dateStr);
   document.getElementById('ho-modal-title').textContent='인수인계';
   const [y,m,d]=dateStr.split('-');
   const dow=['일','월','화','수','목','금','토'][new Date(dateStr).getDay()];
   document.getElementById('ho-modal-date').textContent=`${parseInt(m)}월 ${parseInt(d)}일 (${dow}) · 근무자: ${workersToday.join(', ')||'없음'}`;
-  const writerSel=document.getElementById('ho-writer');
-  writerSel.innerHTML=workersToday.map(w=>`<option value="${w}"${ho.writer===w?' selected':''}>${w}</option>`).join('')||'<option value="">근무자 없음</option>';
-  document.getElementById('ho-content').value=ho.content||'';
+  buildHoMeSelects();
+  document.getElementById('ho-content').value=(handovers[dateStr]||{}).content||'';
+  document.getElementById('ho-comment-input').value='';
+  openModal('handover-modal');
+  applyHoPerm();
+}
+
+// 권한에 따라 입력 가능 여부·안내 문구를 맞춘다 (내 이름을 바꿀 때도 다시 호출)
+function applyHoPerm(){
+  const dateStr=currentHoDate; if(!dateStr) return;
+  const ho=handovers[dateStr]||{};
+  const me=getHoMe();
+  const isNew=!ho.content;
+  const can=canEditHo(ho);
+  const wv=document.getElementById('ho-writer-view');
+  wv.textContent=isNew?(me||'(내 이름을 선택하세요)'):(ho.writer||'(미기재)');
+  const ta=document.getElementById('ho-content');
+  ta.readOnly=!can;
+  document.getElementById('ho-save-btn').style.display=can?'':'none';
+  const note=document.getElementById('ho-perm-note');
+  if(!me){
+    note.style.color='#A32D2D';
+    note.textContent='먼저 오른쪽 위에서 "내 이름"을 선택하세요. 이름을 선택해야 작성·수정·처리 내용 등록을 할 수 있습니다.';
+  } else if(!can){
+    note.style.color='#854F0B';
+    note.textContent=`작성자(${ho.writer})만 인수인계 내용을 수정할 수 있습니다. 처리한 내용은 아래 "처리 내용"에 남겨 주세요.`;
+  } else if(!isNew && ho.writer&&ho.writer!==me){
+    note.style.color='#6b6b68';
+    note.textContent='작성자가 근무자 명단에 없어 누구나 수정할 수 있는 글입니다.';
+  } else note.textContent='';
   const readInfo=document.getElementById('ho-read-info');
   if(ho.readBy&&ho.readBy.length>0){
-    readInfo.innerHTML='✓ 확인: '+ho.readBy.map(r=>`${r.name} (${r.time})`).join(', ');
+    readInfo.innerHTML='✓ 확인: '+ho.readBy.map(r=>`${hoEsc(r.name)} (${hoEsc(r.time)})`).join(', ');
   } else if(ho.content){
     readInfo.innerHTML='<span style="color:#9b9b97">아직 확인한 근무자가 없습니다</span>';
   } else readInfo.innerHTML='';
-  // 댓글 영역: 인수인계가 이미 저장된 경우에만 표시
-  const commentSection=document.getElementById('ho-comment-section');
-  if(ho.content){
-    commentSection.style.display='block';
-    const cwSel=document.getElementById('ho-comment-writer');
-    const allNames=[...new Set([...workers])];
-    cwSel.innerHTML=allNames.map(w=>`<option value="${w}">${w}</option>`).join('');
-    renderHoComments(dateStr);
-  } else {
-    commentSection.style.display='none';
-  }
-  openModal('handover-modal');
+  // 처리 내용 영역: 인수인계가 이미 저장된 경우에만 표시
+  const sec=document.getElementById('ho-comment-section');
+  sec.style.display=ho.content?'block':'none';
+  document.getElementById('ho-comment-btn').disabled=!me;
+  if(ho.content) renderHoComments(dateStr);
 }
 
 function renderHoComments(dateStr){
   const ho=handovers[dateStr]||{};
   const comments=ho.comments||[];
+  const me=getHoMe();
   const list=document.getElementById('ho-comment-list');
   if(!list)return;
   if(comments.length===0){
-    list.innerHTML='<div style="font-size:12px;color:#bbb;text-align:center;padding:8px">아직 코멘트가 없습니다</div>';
+    list.innerHTML='<div style="font-size:12px;color:#bbb;text-align:center;padding:8px">아직 처리 내용이 없습니다</div>';
     return;
   }
-  list.innerHTML=comments.map((c,i)=>`<div style="background:#f7f6f4;border-radius:8px;padding:8px 10px">
+  list.innerHTML=comments.map((c,i)=>`<div style="background:#f3f8ee;border-left:3px solid #3B6D11;border-radius:8px;padding:8px 10px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">
-      <span style="font-size:12px;font-weight:700;color:#185FA5">${c.name}</span>
+      <span style="font-size:12px;font-weight:700;color:#3B6D11">${hoEsc(c.name)}</span>
       <span style="display:flex;align-items:center;gap:6px">
-        <span style="font-size:10px;color:#9b9b97">${c.time}</span>
-        <button class="btn-i d" style="font-size:10px;padding:1px 5px" onclick="deleteHoComment('${dateStr}',${i})"><i class="ti ti-x"></i></button>
+        <span style="font-size:10px;color:#9b9b97">${hoEsc(c.time)}</span>
+        ${c.name===me?`<button class="btn-i d" style="font-size:10px;padding:1px 5px" title="내가 쓴 처리 내용 삭제" onclick="deleteHoComment('${dateStr}',${i})"><i class="ti ti-x"></i></button>`:''}
       </span>
     </div>
-    <div style="font-size:13px;color:#1a1a18;white-space:pre-wrap;word-break:break-word">${c.text}</div>
+    <div style="font-size:13px;color:#1a1a18;white-space:pre-wrap;word-break:break-word;line-height:1.55">${hoEsc(c.text)}</div>
   </div>`).join('');
   list.scrollTop=list.scrollHeight;
 }
 
-function addHoComment(){
+async function addHoComment(){
   if(!currentHoDate)return;
+  const me=getHoMe();
+  if(!me){alert('먼저 "내 이름"을 선택하세요.');return;}
   const input=document.getElementById('ho-comment-input');
-  const writer=document.getElementById('ho-comment-writer').value;
   const text=input.value.trim();
-  if(!text){return;}
-  if(!writer){alert('작성자를 선택하세요.');return;}
-  const ho=handovers[currentHoDate];
-  if(!ho)return;
-  if(!ho.comments) ho.comments=[];
-  ho.comments.push({name:writer,text,time:nowT(),ts:new Date().toISOString()});
+  if(!text)return;
+  const date=currentHoDate;
+  const ok=await hoMutate(h=>{
+    const ho=h[date]; if(!ho) return false;
+    if(!ho.comments) ho.comments=[];
+    ho.comments.push({name:me,text,time:nowT(),ts:new Date().toISOString()});
+  });
+  if(!ok) return;
   input.value='';
-  dbSaveSettings('ho_handovers',handovers);
-  renderHoComments(currentHoDate);
-  renderHandover();
+  renderHoComments(date);
+  renderHandover();renderOverview();
 }
 
-function deleteHoComment(dateStr,idx){
-  const ho=handovers[dateStr];
-  if(!ho||!ho.comments)return;
-  ho.comments.splice(idx,1);
-  dbSaveSettings('ho_handovers',handovers);
+async function deleteHoComment(dateStr,idx){
+  const me=getHoMe();
+  const target=(handovers[dateStr]&&handovers[dateStr].comments||[])[idx];
+  if(!target||target.name!==me)return;
+  const ok=await hoMutate(h=>{
+    const ho=h[dateStr]; if(!ho||!ho.comments) return false;
+    // 최신 목록에서 같은 글(쓴 사람·시각 일치)을 찾아 지운다
+    const k=ho.comments.findIndex(c=>c.ts===target.ts&&c.name===me&&c.text===target.text);
+    if(k<0) return false;
+    ho.comments.splice(k,1);
+  });
+  if(!ok) return;
   renderHoComments(dateStr);
-  renderHandover();
+  renderHandover();renderOverview();
 }
 
-function saveHandover(){
+async function saveHandover(){
   if(!currentHoDate)return;
+  const date=currentHoDate;
+  const me=getHoMe();
+  if(!me){alert('먼저 "내 이름"을 선택하세요.');return;}
   const content=document.getElementById('ho-content').value.trim();
-  const writer=document.getElementById('ho-writer').value;
   if(!content){alert('인수인계 내용을 입력하세요.');return;}
-  const existing=handovers[currentHoDate]||{};
-  handovers[currentHoDate]={
-    content,writer,
-    readBy:existing.readBy||[],
-    ts:new Date().toISOString()
-  };
-  dbSaveSettings('ho_handovers',handovers);
+  let denied='';
+  const ok=await hoMutate(h=>{
+    const cur=h[date]||{};
+    // 저장 직전에 다시 확인: 그 사이 다른 사람이 쓴 글이면 막는다
+    if(cur.content&&cur.writer&&cur.writer!==me&&workers.includes(cur.writer)){denied=cur.writer;return false;}
+    h[date]={...cur,content,writer:cur.writer||me,readBy:cur.readBy||[],comments:cur.comments||[],ts:new Date().toISOString()};
+  });
+  if(denied){alert(`이 인수인계는 ${denied}님이 작성해서 수정할 수 없습니다.`);applyHoPerm();return;}
+  if(!ok) return;
   closeModal('handover-modal');
   renderHandover();
   renderOverview();
-  showToast('📋 인수인계 저장',`${currentHoDate.substring(5).replace('-','/')} 인수인계가 등록됐습니다`,'grn');
+  showToast('📋 인수인계 저장',`${date.substring(5).replace('-','/')} 인수인계가 등록됐습니다`,'grn');
 }
 
-function markRead(dateStr){
+async function markRead(dateStr){
   const ho=handovers[dateStr];
   if(!ho)return;
-  // 읽은 사람 선택 (근무자 중)
   const workersToday=getWorkersForDate(dateStr);
-  const name=prompt(`확인하는 근무자 이름을 입력하세요\n(오늘 근무자: ${workersToday.join(', ')})`,'');
+  const name=prompt(`확인하는 근무자 이름을 입력하세요\n(오늘 근무자: ${workersToday.join(', ')})`,getHoMe());
   if(!name||!name.trim())return;
   const nm=name.trim();
-  if(!ho.readBy) ho.readBy=[];
-  if(ho.readBy.some(r=>r.name===nm)){alert('이미 확인 처리됨');return;}
-  ho.readBy.push({name:nm,time:nowT()});
-  dbSaveSettings('ho_handovers',handovers);
+  let dup=false;
+  const ok=await hoMutate(h=>{
+    const x=h[dateStr]; if(!x) return false;
+    if(!x.readBy) x.readBy=[];
+    if(x.readBy.some(r=>r.name===nm)){dup=true;return false;}
+    x.readBy.push({name:nm,time:nowT()});
+  });
+  if(dup){alert('이미 확인 처리됨');return;}
+  if(!ok) return;
   renderHandover();
   renderOverview();
 }
@@ -2647,7 +2733,7 @@ function renderOvToday(){
           <div style="font-size:13px;line-height:1.55;color:#1a1a18;margin-bottom:8px;white-space:pre-wrap;max-height:220px;overflow:auto">${esc(ho.content)}</div>
           <div style="display:flex;gap:10px;font-size:11px;color:#6b6b68">
             ${readBy.length?`<span style="color:#3B6D11">확인 ${readBy.length}명</span>`:'<span style="color:#A32D2D">아직 확인한 사람 없음</span>'}
-            ${cmt?`<span>댓글 ${cmt}</span>`:''}
+            ${cmt?`<span style="color:#3B6D11">처리 ${cmt}건</span>`:''}
           </div>
         </div>`;
     } else {
