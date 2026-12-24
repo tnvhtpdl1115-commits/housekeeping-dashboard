@@ -528,6 +528,11 @@ tr:hover td{background:#fafaf8}
     <table data-sortable="issues"><thead><tr><th>호실</th><th>구분</th><th>내용</th><th>기간</th><th>담당</th><th>우선순위</th><th>상태</th><th></th></tr></thead>
     <tbody id="is-tbody"></tbody></table>
   </div>
+  <div class="card" id="is-done-card" style="margin-top:14px">
+    <div class="ct" id="is-done-title" style="color:#3B6D11">완료된 특이사항</div>
+    <table data-sortable="issues-done"><thead><tr><th>호실</th><th>구분</th><th>내용</th><th>기간</th><th>담당</th><th>우선순위</th><th></th></tr></thead>
+    <tbody id="is-done-tbody"></tbody></table>
+  </div>
 </div>
 
 <!-- 인수인계 -->
@@ -3414,10 +3419,14 @@ function renderIssues(){
     <div class="met"><div class="met-l">긴급</div><div class="met-v red">${urg}</div></div>
     <div class="met"><div class="met-l">이 유형 미처리</div><div class="met-v amb">${typePend}</div></div>
     <div class="met"><div class="met-l">이 유형 완료</div><div class="met-v grn">${typeDone}</div></div>`;
-  const tbody=document.getElementById('is-tbody');
-  if(!fil.length){tbody.innerHTML=`<tr><td colspan="8" class="empty">해당 특이사항이 없습니다</td></tr>`;return;}
-  tbody.innerHTML=fil.map(i=>`<tr style="opacity:${i.done?.6:1}">
-    <td><strong>${i.roomNo}</strong></td>
+  const typeName={facility:'시설고장 및 특이객실',clean:'청소 특별지시',item:'물품 투입'}[currentIssueType]||'특이사항';
+  const pendList=fil.filter(i=>!i.done), doneList=fil.filter(i=>i.done);
+  const pendCard=document.getElementById('is-tbody').closest('.card');
+  const doneCard=document.getElementById('is-done-card');
+  // 상태 선택: 전체=두 칸 모두, 미처리=위 칸만, 완료=아래 칸만
+  pendCard.style.display=(st==='done')?'none':'';
+  doneCard.style.display=(st==='pending')?'none':'';
+  const common=i=>`<td><strong>${i.roomNo}</strong></td>
     <td style="font-size:11px;color:#6b6b68">${i.section==='seoul'?'서울':'기숙사'}</td>
     <td style="max-width:160px">
       <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px">${i.memo}</div>
@@ -3425,11 +3434,18 @@ function renderIssues(){
     </td>
     <td style="font-size:11px;color:#6b6b68;white-space:nowrap" data-sort="${issFrom(i)}">${issPeriodHtml(i)}</td>
     <td style="font-size:11px;color:#6b6b68" data-sort="${i.assignee||''}">${i.assignee||'미배정'}</td>
-    <td>${i.priority==='urgent'?`<span class="badge" style="background:#FCEBEB;color:#A32D2D">긴급</span>`:`<span class="badge" style="background:#EAF3DE;color:#3B6D11">일반</span>`}</td>
-    <td>${i.done?`<span class="badge" style="background:#EAF3DE;color:#3B6D11">완료</span>`:`<span class="badge" style="background:#FAEEDA;color:#854F0B">미처리</span>`}</td>
-    <td><div style="display:flex;gap:3px">${!i.done?`<button class="btn-i" onclick="showConfirm('이 특이사항을 완료 처리하시겠습니까?',()=>resolveIss(${i.id}),{icon:'✅',title:'완료 처리',btnText:'완료 처리',btnColor:'#3B6D11'})" title="완료처리"><i class="ti ti-check"></i></button>`:''}<button class="btn-i" onclick="editIss(${i.id})"><i class="ti ti-edit"></i></button><button class="btn-i d" onclick="askDel('issue',null,${i.id})"><i class="ti ti-trash"></i></button></div></td>
-  </tr>`).join('');
+    <td>${i.priority==='urgent'?`<span class="badge" style="background:#FCEBEB;color:#A32D2D">긴급</span>`:`<span class="badge" style="background:#EAF3DE;color:#3B6D11">일반</span>`}</td>`;
+  const tbody=document.getElementById('is-tbody');
+  tbody.innerHTML=pendList.length?pendList.map(i=>`<tr>${common(i)}
+    <td><span class="badge" style="background:#FAEEDA;color:#854F0B">미처리</span></td>
+    <td><div style="display:flex;gap:3px"><button class="btn-i" onclick="showConfirm('이 특이사항을 완료 처리하시겠습니까? 완료되면 아래 완료 칸으로 이동합니다.',()=>resolveIss(${i.id}),{icon:'✅',title:'완료 처리',btnText:'완료 처리',btnColor:'#3B6D11'})" title="완료처리"><i class="ti ti-check"></i></button><button class="btn-i" onclick="editIss(${i.id})"><i class="ti ti-edit"></i></button><button class="btn-i d" onclick="askDel('issue',null,${i.id})"><i class="ti ti-trash"></i></button></div></td>
+  </tr>`).join(''):`<tr><td colspan="8" class="empty">미처리 ${typeName}이(가) 없습니다</td></tr>`;
+  document.getElementById('is-done-title').textContent=`완료된 ${typeName} (${doneList.length})`;
+  document.getElementById('is-done-tbody').innerHTML=doneList.length?doneList.map(i=>`<tr>${common(i)}
+    <td><div style="display:flex;gap:3px"><button class="btn-i" onclick="showConfirm('미처리로 되돌리시겠습니까?',()=>reopenIss(${i.id}),{icon:'↩️',title:'미처리로 되돌리기',btnText:'되돌리기',btnColor:'#854F0B'})" title="미처리로 되돌리기"><i class="ti ti-arrow-back-up"></i></button><button class="btn-i" onclick="editIss(${i.id})"><i class="ti ti-edit"></i></button><button class="btn-i d" onclick="askDel('issue',null,${i.id})"><i class="ti ti-trash"></i></button></div></td>
+  </tr>`).join(''):`<tr><td colspan="7" class="empty">완료된 항목이 없습니다</td></tr>`;
 }
+function reopenIss(id){const i=issues.find(x=>x.id===id);if(i)i.done=false;renderIssues();renderOverview();if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();}
 
 
 function mkKey(y,m){return `${y}-${String(m).padStart(2,'0')}`;}
@@ -4788,7 +4804,7 @@ async function dbSaveIssue(obj){
   if(!obj.dbId&&res.data&&res.data[0]){obj.dbId=res.data[0].id;obj.id=res.data[0].id;}
 }
 async function dbDeleteIssue(id){await supa.from('issues').delete().eq('id',id);}
-async function dbResolveIssue(id){await supa.from('issues').update({done:true}).eq('id',id);}
+async function dbResolveIssue(id,done=true){const {error}=await supa.from('issues').update({done}).eq('id',id);if(error){console.error(error);showToast('⚠️ 저장 실패','화면에는 반영됐지만 DB에 저장되지 않았습니다 ('+(error.message||'오류')+')','red',8000);}}
 
 async function dbLoadCp(){
   const {data}=await supa.from('cp_records').select('*').order('id',{ascending:true});
@@ -8532,7 +8548,7 @@ saveIssue = async function(){
   const obj={section:document.getElementById('iss-sec').value,roomNo,type:document.getElementById('iss-type').value,memo,assignee:document.getElementById('iss-asgn').value,priority:document.getElementById('iss-pri').value,done:false,date:todayStr,time:nowT(),dateFrom,dateTo,photos:photos.length?photos:undefined};
   if(eid){
     const i=issues.find(x=>x.id===parseInt(eid));
-    if(i){Object.assign(i,obj);await dbSaveIssue(i);}
+    if(i){const wasDone=i.done;Object.assign(i,obj);i.done=wasDone;await dbSaveIssue(i);}
   } else {
     const newObj={id:issSeq++,...obj};
     issues.push(newObj);
@@ -8554,6 +8570,14 @@ const _origResolveIss = resolveIss;
 resolveIss = async function(id){
   const i=issues.find(x=>x.id===id);if(i)i.done=true;
   await dbResolveIssue(id);
+  renderIssues();renderOverview();
+  if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();
+};
+
+const _origReopenIss = reopenIss;
+reopenIss = async function(id){
+  const i=issues.find(x=>x.id===id);if(i)i.done=false;
+  await dbResolveIssue(id,false);
   renderIssues();renderOverview();
   if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();
 };
