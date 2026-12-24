@@ -530,7 +530,7 @@ tr:hover td{background:#fafaf8}
   </div>
   <div class="card" id="is-done-card" style="margin-top:14px">
     <div class="ct" id="is-done-title" style="color:#3B6D11">완료된 특이사항</div>
-    <table data-sortable="issues-done"><thead><tr><th>호실</th><th>구분</th><th>내용</th><th>기간</th><th>담당</th><th>우선순위</th><th></th></tr></thead>
+    <table data-sortable="issues-done"><thead><tr><th>호실</th><th>구분</th><th>내용</th><th>기간</th><th>담당</th><th>우선순위</th><th>완료일</th><th></th></tr></thead>
     <tbody id="is-done-tbody"></tbody></table>
   </div>
 </div>
@@ -3318,7 +3318,7 @@ function renderDorm(){
   if(!rooms.length){tbody.innerHTML=`<tr><td colspan="6" class="empty">해당 조건의 객실이 없습니다</td></tr>`;return;}
   tbody.innerHTML=rooms.map(r=>{const ic=issCount('dorm',r.no);return `<tr><td><strong>${r.no}</strong></td><td>${tb(r.type)}</td><td style="color:#6b6b68">${r.dept||'-'}</td><td>${r.name||'-'}</td><td>${ic?`<span class="badge" style="background:#FCEBEB;color:#A32D2D"><i class="ti ti-alert-triangle"></i> ${ic}건</span>`:'-'}</td><td><div style="display:flex;gap:3px"><button class="btn-i" onclick="openRmModal('dorm',${r.no})"><i class="ti ti-edit"></i></button><button class="btn-i" onclick="openIssModal('dorm',${r.no})"><i class="ti ti-plus"></i></button><button class="btn-i d" onclick="askDel('room','dorm',${r.no})"><i class="ti ti-trash"></i></button></div></td></tr>`;}).join('');
 }
-function resolveIss(id){const i=issues.find(x=>x.id===id);if(i)i.done=true;renderIssues();renderOverview();if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();}
+function resolveIss(id){const i=issues.find(x=>x.id===id);if(i){i.done=true;i.doneDate=localDateStr();}renderIssues();renderOverview();if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();}
 // 룸타입 선택 목록: 정해진 순서 + 실제 객실에 있는 타입(새 타입이 생겨도 자동으로 나타남)
 function fillRmTypeSelect(cur){
   const used=new Set([...seoulRooms,...dormRooms,...writerRooms].map(r=>r.type));
@@ -3441,11 +3441,13 @@ function renderIssues(){
     <td><div style="display:flex;gap:3px"><button class="btn-i" onclick="showConfirm('이 특이사항을 완료 처리하시겠습니까? 완료되면 아래 완료 칸으로 이동합니다.',()=>resolveIss(${i.id}),{icon:'✅',title:'완료 처리',btnText:'완료 처리',btnColor:'#3B6D11'})" title="완료처리"><i class="ti ti-check"></i></button><button class="btn-i" onclick="editIss(${i.id})"><i class="ti ti-edit"></i></button><button class="btn-i d" onclick="askDel('issue',null,${i.id})"><i class="ti ti-trash"></i></button></div></td>
   </tr>`).join(''):`<tr><td colspan="8" class="empty">미처리 ${typeName}이(가) 없습니다</td></tr>`;
   document.getElementById('is-done-title').textContent=`완료된 ${typeName} (${doneList.length})`;
+  const fmtD=d=>d?`${d.slice(5,7)}/${d.slice(8,10)}`:'-';
   document.getElementById('is-done-tbody').innerHTML=doneList.length?doneList.map(i=>`<tr>${common(i)}
+    <td style="font-size:11px;color:#3B6D11;white-space:nowrap" data-sort="${i.doneDate||''}" title="${i.doneDate?i.doneDate+' 완료':'완료일이 기록되지 않은 항목입니다'}">${fmtD(i.doneDate)}</td>
     <td><div style="display:flex;gap:3px"><button class="btn-i" onclick="showConfirm('미처리로 되돌리시겠습니까?',()=>reopenIss(${i.id}),{icon:'↩️',title:'미처리로 되돌리기',btnText:'되돌리기',btnColor:'#854F0B'})" title="미처리로 되돌리기"><i class="ti ti-arrow-back-up"></i></button><button class="btn-i" onclick="editIss(${i.id})"><i class="ti ti-edit"></i></button><button class="btn-i d" onclick="askDel('issue',null,${i.id})"><i class="ti ti-trash"></i></button></div></td>
-  </tr>`).join(''):`<tr><td colspan="7" class="empty">완료된 항목이 없습니다</td></tr>`;
+  </tr>`).join(''):`<tr><td colspan="8" class="empty">완료된 항목이 없습니다</td></tr>`;
 }
-function reopenIss(id){const i=issues.find(x=>x.id===id);if(i)i.done=false;renderIssues();renderOverview();if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();}
+function reopenIss(id){const i=issues.find(x=>x.id===id);if(i){i.done=false;i.doneDate='';}renderIssues();renderOverview();if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();}
 
 
 function mkKey(y,m){return `${y}-${String(m).padStart(2,'0')}`;}
@@ -4780,21 +4782,32 @@ async function dbLoadIssues(){
   const {data}=await supa.from('issues').select('*').order('id',{ascending:true});
   if(data){
     // start_date/end_date 칸이 DB에 있는지 확인 (없으면 기간 저장을 건너뛰고 안내한다)
-    if(data.length) issueDatesOk=('start_date' in data[0])&&('end_date' in data[0]);
-    issues=data.map(r=>({id:r.id,dbId:r.id,section:r.section,roomNo:r.room_no,type:r.type,memo:r.memo,assignee:r.assignee||'',priority:r.priority,done:r.done,date:r.date,time:r.time,dateFrom:r.start_date||'',dateTo:r.end_date||'',photos:r.photos||null}));
+    if(data.length){ issueDatesOk=('start_date' in data[0])&&('end_date' in data[0]); doneDateOk=('done_date' in data[0]); }
+    issues=data.map(r=>({id:r.id,dbId:r.id,section:r.section,roomNo:r.room_no,type:r.type,memo:r.memo,assignee:r.assignee||'',priority:r.priority,done:r.done,date:r.date,time:r.time,dateFrom:r.start_date||'',dateTo:r.end_date||'',doneDate:r.done_date||'',photos:r.photos||null}));
   }
 }
 let issueDatesOk=null;   // null=아직 모름, true=기간 칸 있음, false=DB에 칸 없음
+let doneDateOk=null;    // 완료일(done_date) 칸 여부, 같은 방식
 async function dbSaveIssue(obj){
   const base={section:obj.section,room_no:obj.roomNo,type:obj.type,memo:obj.memo,assignee:obj.assignee,priority:obj.priority,done:obj.done||false,date:obj.date,time:obj.time,photos:obj.photos||null};
   const send=p=>obj.dbId?supa.from('issues').update(p).eq('id',obj.dbId):supa.from('issues').insert(p).select();
-  const withDates=issueDatesOk!==false;
-  let res=await send(withDates?{...base,start_date:obj.dateFrom||null,end_date:obj.dateTo||null}:base);
-  if(res.error&&withDates&&/start_date|end_date|column/i.test(res.error.message||'')){
-    // DB에 기간 칸이 아직 없다: 특이사항 본문은 저장하고 기간만 건너뛴다
-    issueDatesOk=false;
-    res=await send(base);
-    showToast('⚠️ 기간은 저장되지 않았습니다','특이사항은 저장됐지만 시작일·종료일 칸이 DB에 없습니다. 안내드린 SQL을 Supabase에서 한 번 실행해 주세요.','amb',10000);
+  const build=()=>{
+    const p={...base};
+    if(issueDatesOk!==false){p.start_date=obj.dateFrom||null;p.end_date=obj.dateTo||null;}
+    if(doneDateOk!==false){p.done_date=obj.done?(obj.doneDate||null):null;}
+    return p;
+  };
+  let res=await send(build());
+  // DB에 새 칸이 없으면 그 칸만 빼고 다시 저장하고 안내한다 (특이사항 본문은 항상 저장)
+  for(let k=0;k<2&&res.error;k++){
+    const m=res.error.message||'';
+    if(doneDateOk!==false&&/done_date/i.test(m)){
+      doneDateOk=false; res=await send(build());
+      showToast('⚠️ 완료일은 저장되지 않았습니다','완료일 칸이 DB에 없습니다. 안내드린 SQL을 Supabase에서 한 번 실행해 주세요.','amb',10000);
+    } else if(issueDatesOk!==false&&/start_date|end_date/i.test(m)){
+      issueDatesOk=false; res=await send(build());
+      showToast('⚠️ 기간은 저장되지 않았습니다','특이사항은 저장됐지만 시작일·종료일 칸이 DB에 없습니다. 안내드린 SQL을 Supabase에서 한 번 실행해 주세요.','amb',10000);
+    } else break;
   }
   if(res.error){
     console.error('특이사항 저장 실패',res.error);
@@ -4804,7 +4817,15 @@ async function dbSaveIssue(obj){
   if(!obj.dbId&&res.data&&res.data[0]){obj.dbId=res.data[0].id;obj.id=res.data[0].id;}
 }
 async function dbDeleteIssue(id){await supa.from('issues').delete().eq('id',id);}
-async function dbResolveIssue(id,done=true){const {error}=await supa.from('issues').update({done}).eq('id',id);if(error){console.error(error);showToast('⚠️ 저장 실패','화면에는 반영됐지만 DB에 저장되지 않았습니다 ('+(error.message||'오류')+')','red',8000);}}
+async function dbResolveIssue(id,done=true,doneDate=null){
+  const upd=p=>supa.from('issues').update(p).eq('id',id);
+  let res=doneDateOk===false?await upd({done}):await upd({done,done_date:done?doneDate:null});
+  if(res.error&&/done_date/i.test(res.error.message||'')){
+    doneDateOk=false; res=await upd({done});
+    showToast('⚠️ 완료일은 저장되지 않았습니다','완료일 칸이 DB에 없습니다. 안내드린 SQL을 Supabase에서 한 번 실행해 주세요.','amb',10000);
+  }
+  if(res.error){console.error(res.error);showToast('⚠️ 저장 실패','화면에는 반영됐지만 DB에 저장되지 않았습니다 ('+(res.error.message||'오류')+')','red',8000);}
+}
 
 async function dbLoadCp(){
   const {data}=await supa.from('cp_records').select('*').order('id',{ascending:true});
@@ -8548,7 +8569,7 @@ saveIssue = async function(){
   const obj={section:document.getElementById('iss-sec').value,roomNo,type:document.getElementById('iss-type').value,memo,assignee:document.getElementById('iss-asgn').value,priority:document.getElementById('iss-pri').value,done:false,date:todayStr,time:nowT(),dateFrom,dateTo,photos:photos.length?photos:undefined};
   if(eid){
     const i=issues.find(x=>x.id===parseInt(eid));
-    if(i){const wasDone=i.done;Object.assign(i,obj);i.done=wasDone;await dbSaveIssue(i);}
+    if(i){const wasDone=i.done,wasDD=i.doneDate;Object.assign(i,obj);i.done=wasDone;i.doneDate=wasDD;await dbSaveIssue(i);}
   } else {
     const newObj={id:issSeq++,...obj};
     issues.push(newObj);
@@ -8568,15 +8589,15 @@ saveIssue = async function(){
 
 const _origResolveIss = resolveIss;
 resolveIss = async function(id){
-  const i=issues.find(x=>x.id===id);if(i)i.done=true;
-  await dbResolveIssue(id);
+  const i=issues.find(x=>x.id===id);if(i){i.done=true;i.doneDate=localDateStr();}
+  await dbResolveIssue(id,true,localDateStr());
   renderIssues();renderOverview();
   if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();
 };
 
 const _origReopenIss = reopenIss;
 reopenIss = async function(id){
-  const i=issues.find(x=>x.id===id);if(i)i.done=false;
+  const i=issues.find(x=>x.id===id);if(i){i.done=false;i.doneDate='';}
   await dbResolveIssue(id,false);
   renderIssues();renderOverview();
   if(document.getElementById('tab-seoul').classList.contains('on'))renderSeoul();
