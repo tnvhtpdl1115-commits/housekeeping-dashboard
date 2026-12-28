@@ -1080,9 +1080,22 @@ tr:hover td{background:#fafaf8}
       <div style="display:flex;gap:4px;background:#f0ede8;border-radius:8px;padding:3px">
         <button id="pur-view-date" class="btn-i" onclick="setPurView('date')" style="font-size:12px;padding:4px 12px;border:none;background:#fff;border-radius:6px;font-weight:600">날짜별</button>
         <button id="pur-view-item" class="btn-i" onclick="setPurView('item')" style="font-size:12px;padding:4px 12px;border:none;background:transparent;border-radius:6px">품목별 합계</button>
+        <button id="pur-view-year" class="btn-i" onclick="setPurView('year')" style="font-size:12px;padding:4px 12px;border:none;background:transparent;border-radius:6px">품목별 연간</button>
       </div>
     </div>
-    <div style="overflow-x:auto">
+    <div id="pur-year-wrap" style="display:none">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <select id="pur-iy-year" onchange="renderPurItemYear()" style="font-size:14px;font-weight:700;padding:6px 14px;border-radius:8px;border:none;background:#1a3a5f;color:#fff;font-family:'Noto Sans KR',sans-serif;cursor:pointer"></select>
+        <div class="tab-sub" style="margin:0" id="pur-iy-mode">
+          <button class="on" onclick="setPurIyMode('qty',this)">수량</button>
+          <button onclick="setPurIyMode('amt',this)">금액</button>
+        </div>
+        <span style="font-size:12px;color:#9b9b97" id="pur-iy-unit"></span>
+      </div>
+      <div style="overflow:auto;max-height:640px"><table id="pur-iy-table" style="font-size:12.5px;white-space:nowrap"></table></div>
+      <div id="pur-iy-note" style="font-size:11.5px;color:#9b9b97;margin-top:8px;line-height:1.6"></div>
+    </div>
+    <div id="pur-table-wrap" style="overflow-x:auto">
       <table data-sortable="pur" style="min-width:600px"><thead id="pur-thead"><tr><th>품목</th><th>수량</th><th>단가</th><th>금액</th><th>발주일</th><th>상태</th><th></th></tr></thead>
       <tbody id="pur-tbody"></tbody></table>
     </div>
@@ -3709,6 +3722,17 @@ function getPurMonth(){return document.getElementById('pur-month-sel')?.value||t
 
 function renderPur(){
   buildPurMonthSel();
+  {
+    const isYear=(purViewMode==='year');
+    const tw=document.getElementById('pur-table-wrap'), yw=document.getElementById('pur-year-wrap'), me=document.getElementById('pur-metrics');
+    if(tw) tw.style.display=isYear?'none':'';
+    if(yw) yw.style.display=isYear?'':'none';
+    if(me) me.style.display=isYear?'none':'';
+    if(isYear){
+      const te=document.querySelector('#pur-title span'); if(te) te.textContent='구매 품목별 연간 현황';
+      renderPurItemYear(); return;
+    }
+  }
   const month=getPurMonth();
   const allItems=purData[month]||[];
   const filtered=allItems.filter(p=>!p.category||p.category===currentPurCategory);
@@ -3792,17 +3816,121 @@ function renderPur(){
 let purViewMode='date';
 function setPurView(mode){
   purViewMode=mode;
-  // 버튼 스타일 토글
-  const dateBtn=document.getElementById('pur-view-date');
-  const itemBtn=document.getElementById('pur-view-item');
-  if(mode==='date'){
-    dateBtn.style.background='#fff';dateBtn.style.fontWeight='600';
-    itemBtn.style.background='transparent';itemBtn.style.fontWeight='400';
-  } else {
-    itemBtn.style.background='#fff';itemBtn.style.fontWeight='600';
-    dateBtn.style.background='transparent';dateBtn.style.fontWeight='400';
-  }
+  [['date','pur-view-date'],['item','pur-view-item'],['year','pur-view-year']].forEach(([m,id])=>{
+    const b=document.getElementById(id); if(!b) return;
+    b.style.background=(m===mode)?'#fff':'transparent';
+    b.style.fontWeight=(m===mode)?'600':'400';
+  });
   renderPur();
+}
+
+// ── 구매 품목별 연간 (엑셀 3-1 비품&소모품 누적 구매수량 및 비용 폼) ──
+let purIyMode='qty';
+function setPurIyMode(m,btn){
+  purIyMode=m;
+  btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===btn));
+  renderPurItemYear();
+}
+function renderPurItemYear(){
+  const tbl=document.getElementById('pur-iy-table'); if(!tbl) return;
+  const sel=document.getElementById('pur-iy-year');
+  const yrs=new Set([String(new Date().getFullYear())]);
+  Object.keys(purData).forEach(k=>yrs.add(k.slice(0,4)));
+  const arr=[...yrs].sort().reverse();
+  const cur=sel.value&&yrs.has(sel.value)?sel.value:String(new Date().getFullYear());
+  sel.innerHTML=arr.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}년</option>`).join('');
+  sel.value=cur;
+  const year=cur;
+  const amt=(purIyMode==='amt');
+  document.getElementById('pur-iy-unit').textContent=amt?'단위: 원':'단위: 수량';
+  const months=Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`);
+  const CATS=[['consumable','객실 소모품'],['maintenance','정비용품'],['equipment','비품'],['linen','린넨']];
+  const known=CATS.map(c=>c[0]);
+  const catOf=p=>known.includes(p.category)?p.category:(p.category||'consumable');
+  // 집계: agg[cat][item]={q:[12],a:[12],last:''}
+  const agg={};
+  const ensure=(cat,item)=>{
+    agg[cat]=agg[cat]||{};
+    return agg[cat][item]=agg[cat][item]||{q:Array(12).fill(0),a:Array(12).fill(0),last:''};
+  };
+  let monthsWithData=0, soldTotal=0;
+  months.forEach((mk,mi)=>{
+    const list=purData[mk]||[];
+    if(list.length) monthsWithData++;
+    soldTotal+=Number((laborExtra[mk]||{}).sold)||0;
+    list.forEach(p=>{
+      const r=ensure(catOf(p),p.item);
+      r.q[mi]+=Number(p.qty)||0;
+      r.a[mi]+=purAmount(p)||0;
+      if(p.date&&String(p.date)>r.last) r.last=String(p.date);
+    });
+  });
+  // 구매 기록이 없는 품목도 목록에 보이도록 품목 마스터 추가 (엑셀처럼 전체 품목 표시)
+  CATS.forEach(([cat])=>{
+    if(cat==='linen') return;
+    (weeklyItems[cat]||[]).forEach(i=>ensure(cat,i.name));
+  });
+  const fm=v=>(v||v===0)?Math.round(v).toLocaleString('ko-KR'):'-';
+  const dash='<td style="text-align:right;color:#c9c7c3">-</td>';
+  const cell=v=>v?`<td style="text-align:right">${Math.round(v).toLocaleString('ko-KR')}</td>`:dash;
+  const stick='position:sticky;left:0;background:';
+  const head=`<thead><tr style="background:#f0ede8;position:sticky;top:0;z-index:2">
+    <th style="${stick}#f0ede8;text-align:left;min-width:150px;z-index:3">품목</th>
+    ${months.map((m,i)=>`<th style="text-align:right;min-width:${amt?92:62}px">${i+1}월</th>`).join('')}
+    <th style="text-align:center;background:#e8e4dd;min-width:88px">최근 구매일</th>
+    <th style="text-align:right;background:#e8e4dd;min-width:80px">누적수량</th>
+    <th style="text-align:right;background:#e8e4dd;min-width:100px">누적비용</th>
+    <th style="text-align:right;background:#e8e4dd;min-width:72px">월 평균</th>
+    <th style="text-align:right;background:#e8e4dd;min-width:76px">실당 소모량</th>
+    <th style="text-align:right;background:#e8e4dd;min-width:76px">개당 원가</th>
+    <th style="text-align:right;background:#e8e4dd;min-width:72px">실당 원가</th></tr></thead>`;
+  const catRows=[]; let body=''; const grand={a:Array(12).fill(0),tot:0};
+  const order=[...CATS.map(c=>c[0]),...Object.keys(agg).filter(c=>!known.includes(c))];
+  order.forEach(cat=>{
+    const items=agg[cat]; if(!items) return;
+    const label=(CATS.find(c=>c[0]===cat)||[cat,cat==='rental'?'대여품':cat==='facility'?'시설용품':cat])[1];
+    const master=(weeklyItems[cat]||[]).map(i=>i.name);
+    const names=Object.keys(items).sort((a,b)=>{
+      const ia=master.indexOf(a), ib=master.indexOf(b);
+      if(ia>=0&&ib>=0) return ia-ib; if(ia>=0) return -1; if(ib>=0) return 1;
+      return a.localeCompare(b,'ko');
+    });
+    const sub={q:Array(12).fill(0),a:Array(12).fill(0),totA:0};
+    body+=`<tr style="background:#faf8f4"><td colspan="20" style="${stick}#faf8f4;text-align:left;font-weight:700;color:#1a3a5f;padding:6px 8px">${label}</td></tr>`;
+    names.forEach(nm=>{
+      const r=items[nm];
+      const totQ=r.q.reduce((a,b)=>a+b,0), totA=r.a.reduce((a,b)=>a+b,0);
+      r.q.forEach((v,i)=>{sub.q[i]+=v;sub.a[i]+=r.a[i];grand.a[i]+=r.a[i];});
+      sub.totA+=totA; grand.tot+=totA;
+      const vals=amt?r.a:r.q;
+      const monthAvg=monthsWithData>0?totQ/monthsWithData:0;
+      const perRoom=soldTotal>0?totQ/soldTotal:0;
+      const unit=totQ>0?totA/totQ:0;
+      const roomCost=soldTotal>0?totA/soldTotal:0;
+      const dim=totQ===0?'color:#b5b3ae;':'';
+      body+=`<tr style="${dim}"><td style="${stick}#fff;text-align:left">${nm}</td>
+        ${vals.map(cell).join('')}
+        <td style="text-align:center;background:#faf9f7;font-size:11.5px">${r.last||'-'}</td>
+        <td style="text-align:right;background:#faf9f7">${totQ?totQ.toLocaleString('ko-KR'):'-'}</td>
+        <td style="text-align:right;background:#faf9f7;font-weight:600">${totA?Math.round(totA).toLocaleString('ko-KR'):'-'}</td>
+        <td style="text-align:right;background:#faf9f7">${totQ?monthAvg.toLocaleString('ko-KR',{maximumFractionDigits:1}):'-'}</td>
+        <td style="text-align:right;background:#faf9f7">${totQ&&soldTotal?perRoom.toFixed(4):'-'}</td>
+        <td style="text-align:right;background:#faf9f7">${totQ?unit.toLocaleString('ko-KR',{maximumFractionDigits:1}):'-'}</td>
+        <td style="text-align:right;background:#faf9f7">${totA&&soldTotal?roomCost.toLocaleString('ko-KR',{maximumFractionDigits:2}):'-'}</td></tr>`;
+    });
+    if(amt){
+      body+=`<tr style="background:#eef2f7;font-weight:700"><td style="${stick}#eef2f7;text-align:left">${label} 소계</td>${sub.a.map(cell).join('')}<td style="background:#e3e9f1"></td><td style="background:#e3e9f1"></td><td style="text-align:right;background:#e3e9f1">${fm(sub.totA)}</td><td colspan="4" style="background:#e3e9f1"></td></tr>`;
+    }
+    catRows.push([label,sub.totA]);
+  });
+  if(amt){
+    body+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">월별 구매비용 합계</td>${grand.a.map(v=>`<td style="text-align:right">${v?Math.round(v).toLocaleString('ko-KR'):'-'}</td>`).join('')}<td></td><td></td><td style="text-align:right">${fm(grand.tot)}</td><td colspan="4"></td></tr>`;
+  }
+  tbl.innerHTML=head+'<tbody>'+body+'</tbody>';
+  const catTxt=catRows.filter(c=>c[1]).map(c=>`${c[0]} ${Math.round(c[1]).toLocaleString('ko-KR')}원`).join(' · ');
+  document.getElementById('pur-iy-note').innerHTML=
+    `분류별 누적비용: ${catTxt||'-'}<br>`+
+    `월 평균 = 누적수량 ÷ 구매 기록이 있는 달 수(${monthsWithData}개월) · 실당 소모량 = 누적수량 ÷ 판매 실 수 누계(${soldTotal.toLocaleString('ko-KR')}실, 비용 탭 판매 실 수 입력값) · 개당 원가 = 누적비용 ÷ 누적수량 · 실당 원가 = 누적비용 ÷ 판매 실 수 누계`;
 }
 
 function togglePurItemList(){
