@@ -41,6 +41,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:#f0ede8;min-height:100vh;c
 #inv-tbody tr td{padding:10px 8px;vertical-align:middle}
 #inv-tbody tr{border-bottom:1px solid rgba(0,0,0,0.06)}
 #inv-tbody tr:hover td{background:#fafaf8}
+tr.nv td,tr.nv:hover td{background:#0f1f3d!important;color:#fff!important}
 .sub-tabs{display:flex;gap:4px;margin-bottom:1.4rem;border-bottom:1.5px solid rgba(0,0,0,0.07);position:relative}
 .sub-tab{padding:10px 22px;font-size:13.5px;font-weight:500;border:none;background:transparent;color:#9b968e;cursor:pointer;font-family:'Noto Sans KR',sans-serif;position:relative;letter-spacing:-0.2px;transition:color .25s ease;margin-bottom:-1.5px}
 .sub-tab::after{content:'';position:absolute;left:50%;bottom:0;width:0;height:2.5px;background:linear-gradient(90deg,#B8860B,#DAA520,#C9A84C);border-radius:2px;transition:all .3s cubic-bezier(0.4,0,0.2,1);transform:translateX(-50%)}
@@ -394,12 +395,12 @@ tr:hover td{background:#fafaf8}
     </div>
     <div class="sub-tabs" id="sub-tabs-cost" style="display:none">
       <button class="sub-tab active" onclick="swSub('cost','total')">총비용</button>
-      <button class="sub-tab" onclick="swSub('cost','sales')">월별판매</button>
       <button class="sub-tab" onclick="swSub('cost','room')">객실</button>
       <button class="sub-tab" onclick="swSub('cost','linen')">린넨</button>
       <button class="sub-tab" onclick="swSub('cost','uniform')">유니폼</button>
       <button class="sub-tab" onclick="swSub('cost','purchase')">구매</button>
       <button class="sub-tab" onclick="swSub('cost','etc')">기타</button>
+      <button class="sub-tab" onclick="swSub('cost','sales')">월별판매</button>
     </div>
   </div>
 
@@ -1879,7 +1880,7 @@ const SUB_MAP = {
   inventory: {default:'consumable', subs:['consumable','equipment','maintenance','rental','facility','analysis']},
   purchase:  {default:'consumable', subs:['consumable','equipment','maintenance','rental','facility','linen']},
   linen:     {default:'stock', subs:['stock','discard','contamination','setting']},
-  cost:      {default:'total', subs:['total','sales','room','linen','uniform','purchase','etc']},
+  cost:      {default:'total', subs:['total','room','linen','uniform','purchase','etc','sales']},
 };
 let currentMain = 'overview';
 let currentSub = {};
@@ -3940,7 +3941,7 @@ function renderPurItemYear(){
     catRows.push([label,sub.totA]);
   });
   if(amt){
-    body+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">월별 구매비용 합계</td>${grand.a.map(v=>`<td style="text-align:right">${v?Math.round(v).toLocaleString('ko-KR'):'-'}</td>`).join('')}<td></td><td></td><td style="text-align:right">${fm(grand.tot)}</td><td colspan="4"></td></tr>`;
+    body+=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">월별 구매비용 합계</td>${grand.a.map(v=>`<td style="text-align:right">${v?Math.round(v).toLocaleString('ko-KR'):'-'}</td>`).join('')}<td></td><td></td><td style="text-align:right">${fm(grand.tot)}</td><td colspan="4"></td></tr>`;
   }
   tbl.innerHTML=head+'<tbody>'+body+'</tbody>';
   const catTxt=catRows.filter(c=>c[1]).map(c=>`${c[0]} ${Math.round(c[1]).toLocaleString('ko-KR')}원`).join(' · ');
@@ -6472,7 +6473,7 @@ function renderLinenDiscard(){
       <td class="ldcalc-totadj" style="padding:7px 10px;text-align:right;font-weight:700;color:#0f1f3d">${totalAdj?totalAdj.toLocaleString():0}</td>
     </tr>`;
   }).join('');
-  tfoot.innerHTML=`<tr style="background:#0f1f3d;color:#fff;font-weight:700">
+  tfoot.innerHTML=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700">
     <td style="padding:9px 12px">합계</td>
     <td></td><td></td>
     <td style="padding:9px 10px;text-align:center">${totQty.toLocaleString()}</td>
@@ -6518,7 +6519,7 @@ function updateLinenDiscardTotals(month){
     totTotal+=dp*row.qty;totTotalAdj+=dp*row.qty_adj;
   });
   const tfoot=document.getElementById('linen-discard-tfoot');
-  if(tfoot) tfoot.innerHTML=`<tr style="background:#0f1f3d;color:#fff;font-weight:700">
+  if(tfoot) tfoot.innerHTML=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700">
     <td style="padding:9px 12px">합계</td><td></td><td></td>
     <td style="padding:9px 10px;text-align:center">${totQty.toLocaleString()}</td>
     <td style="padding:9px 10px;text-align:center">${totQtyAdj.toLocaleString()}</td>
@@ -6706,7 +6707,7 @@ function renderLinenContam(){
       <td class="lccon-tot" style="padding:7px 10px;text-align:right;font-weight:700;color:#1a1a18">${total?total.toLocaleString():0}</td>
     </tr>`;
   }).join('');
-  tfoot.innerHTML=`<tr style="background:#0f1f3d;color:#fff;font-weight:700">
+  tfoot.innerHTML=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700">
     <td style="padding:9px 12px">합계</td><td></td>
     <td style="padding:9px 10px;text-align:center">${totQty.toLocaleString()}</td>
     <td style="padding:9px 10px;text-align:right;color:#ffcc88">${totTotal.toLocaleString()}</td>
@@ -6738,7 +6739,7 @@ function updateLinenContamTotals(month){
     totQty+=row.qty;totTotal+=row.cost*row.qty;
   });
   const tfoot=document.getElementById('linen-contam-tfoot');
-  if(tfoot) tfoot.innerHTML=`<tr style="background:#0f1f3d;color:#fff;font-weight:700">
+  if(tfoot) tfoot.innerHTML=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700">
     <td style="padding:9px 12px">합계</td><td></td>
     <td style="padding:9px 10px;text-align:center">${totQty.toLocaleString()}</td>
     <td style="padding:9px 10px;text-align:right;color:#ffcc88">${totTotal.toLocaleString()}</td>
@@ -7650,7 +7651,7 @@ function renderLabor(){
       <td><input class="gnav" type="number" step="0.01" tabindex="${++tab}" style="${iN}" value="${r.cu??''}" placeholder="-" onchange="setLaborVal('${month}',${r.d},'cu',this.value)"></td>
       <td id="lb-usum-${r.d}" style="font-weight:700;color:#B8860B">${rowUnit?rowUnit.toFixed(2):'-'}</td>
     </tr>`;
-  }).join('')+`<tr style="background:#0f1f3d;color:#fff;font-weight:700">
+  }).join('')+`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700">
       <td>합계</td><td id="lb-tot-so" style="text-align:right;padding-right:12px">${c.soRooms||'-'}</td>
       <td id="lb-tot-co" style="text-align:right;padding-right:12px">${c.coRooms||'-'}</td><td id="lb-tot-rooms">${c.roomsTotal||'-'}</td>
       <td id="lb-tot-su" style="text-align:right;padding-right:12px">${c.suUnit?c.suUnit.toFixed(2):'-'}</td>
@@ -7844,7 +7845,7 @@ function renderSalesSummary(){
   const dim='<td style="text-align:right;color:#c9c7c3">-</td>';
   let h='';
   // 합계 (타입별 입력이 없는 달은 합계 직접 입력)
-  h+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">합계 (판매 실 수)</td><td></td><td style="text-align:right">${figs[0].rooms||'-'}</td>`+
+  h+=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">합계 (판매 실 수)</td><td></td><td style="text-align:right">${figs[0].rooms||'-'}</td>`+
     months.map((mk,i)=>{
       if(figs[i].hasTypes) return `<td style="text-align:right">${fm(figs[i].total)}</td>`;
       const d=salesData[mk]||{};
@@ -8181,7 +8182,7 @@ function renderWash(){
       <td id="wq-zqty-${z}" style="text-align:right;padding-right:12px">${c.zones[z].qty?c.zones[z].qty.toLocaleString():'-'}</td>
       <td id="wq-zamt-${z}" style="text-align:right">${c.zones[z].amt?fmt(c.zones[z].amt):'-'}</td></tr>`;
   });
-  html+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700">
+  html+=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700">
     <td colspan="2" style="text-align:right;padding-right:12px">합계 (부가세 포함)</td>
     <td id="wq-tqty" style="text-align:right;padding-right:12px">${c.qty?c.qty.toLocaleString():'-'}</td>
     <td id="wq-tamt" style="text-align:right;color:#E5C158">${fmt(c.total)}</td></tr>`;
@@ -8322,10 +8323,10 @@ function renderWashItemYear(){
     const av=calc.map(c=>c.adj), at=av.reduce((a,b)=>a+b,0);
     body+=`<tr><td style="${stick}#fff;text-align:left;color:#A32D2D">도급비 차감 (조정)</td><td></td>${av.map((v,i)=>`<td style="text-align:right;color:#A32D2D${hasData[i]&&v?'':';opacity:.3'}">${hasData[i]&&v?fm(Math.round(v)):'-'}</td>`).join('')}<td style="text-align:right;background:#f5f3ef;font-weight:700;color:#A32D2D">${at?fm(Math.round(at)):'-'}</td></tr>`;
     const tv=calc.map(c=>c.total), tt=tv.reduce((a,b)=>a+b,0);
-    body+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">합계 (VAT 포함)</td><td></td>${tv.map((v,i)=>`<td style="text-align:right">${hasData[i]&&v?fm(Math.round(v)):'-'}</td>`).join('')}<td style="text-align:right;color:#E5C158">${tt?fm(Math.round(tt)):'-'}</td></tr>`;
+    body+=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">합계 (VAT 포함)</td><td></td>${tv.map((v,i)=>`<td style="text-align:right">${hasData[i]&&v?fm(Math.round(v)):'-'}</td>`).join('')}<td style="text-align:right;color:#E5C158">${tt?fm(Math.round(tt)):'-'}</td></tr>`;
   } else {
     const tv=calc.map(c=>c.qty), tt=tv.reduce((a,b)=>a+b,0);
-    body+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">총 세탁 수량</td><td></td>${tv.map((v,i)=>`<td style="text-align:right">${hasData[i]&&v?fm(v):'-'}</td>`).join('')}<td style="text-align:right;color:#E5C158">${tt?fm(tt):'-'}</td></tr>`;
+    body+=`<tr class="nv" style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">총 세탁 수량</td><td></td>${tv.map((v,i)=>`<td style="text-align:right">${hasData[i]&&v?fm(v):'-'}</td>`).join('')}<td style="text-align:right;color:#E5C158">${tt?fm(tt):'-'}</td></tr>`;
   }
   tbl.innerHTML=head+'<tbody>'+body+'</tbody>';
 }
