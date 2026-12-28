@@ -1188,6 +1188,22 @@ tr:hover td{background:#fafaf8}
     <div class="tab-sub" style="margin-bottom:14px">
       <button class="on" onclick="setWashView('item',this)"><i class="ti ti-list-details"></i> 품목별 집행현황</button>
       <button onclick="setWashView('monthly',this)"><i class="ti ti-table"></i> 월별 집행현황</button>
+      <button onclick="setWashView('itemyear',this)"><i class="ti ti-calendar-stats"></i> 품목별 연간</button>
+    </div>
+
+    <div id="wash-view-itemyear" style="display:none">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <select id="wash-iy-year" onchange="renderWashItemYear()" style="font-size:14px;font-weight:700;padding:6px 14px;border-radius:8px;border:none;background:#1A7A5A;color:#fff;font-family:'Noto Sans KR',sans-serif;cursor:pointer"></select>
+        <div class="tab-sub" style="margin:0" id="wash-iy-mode">
+          <button class="on" onclick="setWashIyMode('qty',this)">수량</button>
+          <button onclick="setWashIyMode('amt',this)">금액</button>
+        </div>
+        <span style="font-size:12px;color:#9b9b97" id="wash-iy-unit"></span>
+      </div>
+      <div class="card">
+        <div class="ct">품목별 린넨 세탁 현황</div>
+        <div style="overflow:auto;max-height:640px"><table id="wash-iy-table" style="font-size:12.5px;white-space:nowrap"></table></div>
+      </div>
     </div>
 
     <div id="wash-view-monthly" style="display:none">
@@ -7840,7 +7856,9 @@ function setWashView(v,btn){
   if(btn) btn.classList.add('on');
   document.getElementById('wash-view-item').style.display=(v==='item')?'':'none';
   document.getElementById('wash-view-monthly').style.display=(v==='monthly')?'':'none';
-  if(v==='monthly'){ buildWashYearSel(); renderWashYear(); }
+  document.getElementById('wash-view-itemyear').style.display=(v==='itemyear')?'':'none';
+  if(v==='itemyear'){ buildWashIyYearSel(); renderWashItemYear(); }
+  else if(v==='monthly'){ buildWashYearSel(); renderWashYear(); }
   else { buildWashMonthSel(); renderWash(); }
 }
 
@@ -7970,6 +7988,63 @@ async function deleteWashMonth(){
 
 // ── 월별 집행현황 (시트 2) ──────────────────────────
 let washExtra = {};   // {'YYYY-MM':{occ,sold,prevYear}}
+
+// ── 품목별 연간 (총괄표 2-1 린넨세탁내역과 같은 모양: 품목 × 1~12월 + 누계) ──
+let washIyMode='qty';
+function setWashIyMode(m,btn){
+  washIyMode=m;
+  document.querySelectorAll('#wash-iy-mode button').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  renderWashItemYear();
+}
+function buildWashIyYearSel(){
+  const sel=document.getElementById('wash-iy-year'); if(!sel) return;
+  const yrs=new Set([String(new Date().getFullYear())]);
+  Object.keys(washQty).forEach(k=>yrs.add(k.slice(0,4)));
+  const arr=[...yrs].sort().reverse();
+  const cur=sel.value||String(new Date().getFullYear());
+  sel.innerHTML=arr.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}년</option>`).join('');
+}
+function renderWashItemYear(){
+  const tbl=document.getElementById('wash-iy-table'); if(!tbl) return;
+  const year=document.getElementById('wash-iy-year')?.value||String(new Date().getFullYear());
+  const amt=(washIyMode==='amt');
+  document.getElementById('wash-iy-unit').textContent=amt?'단위: 원 (VAT 포함)':'단위: 수량';
+  const months=Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`);
+  const hasData=months.map(mk=>Object.values(washQty[mk]||{}).some(v=>Number(v))||(washAdj[mk]||[]).some(a=>Number(a.amount)));
+  const calc=months.map(mk=>calcWash(mk));
+  const fm=v=>(v||v===0)?v.toLocaleString('ko-KR'):'-';
+  const cellv=(has,v)=>`<td style="text-align:right${has&&v?'':';color:#c9c7c3'}">${has&&v?fm(Math.round(v)):'-'}</td>`;
+  const stick='position:sticky;left:0;background:';
+  const head=`<thead><tr style="background:#f0ede8;position:sticky;top:0;z-index:2">
+    <th style="${stick}#f0ede8;text-align:left;min-width:150px;z-index:3">품목</th>
+    <th style="text-align:right;min-width:64px">단가</th>
+    ${months.map((m,i)=>`<th style="text-align:right;min-width:${amt?96:70}px">${i+1}월</th>`).join('')}
+    <th style="text-align:right;background:#e8e4dd;min-width:${amt?110:80}px">누계</th></tr></thead>`;
+  let body='';
+  Object.keys(WASH_ZONE).forEach(z=>{
+    const list=washItems.filter(i=>i.zone===z);
+    if(!list.length) return;
+    list.forEach(it=>{
+      const vals=months.map(mk=>{const n=Number((washQty[mk]||{})[it.name])||0;return amt?n*(it.price||0):n;});
+      const tot=vals.reduce((a,b)=>a+b,0);
+      body+=`<tr><td style="${stick}#fff;text-align:left">${it.name}</td><td style="text-align:right;color:#6b6b68">${(it.price||0).toLocaleString('ko-KR')}</td>${vals.map((v,i)=>cellv(hasData[i],v)).join('')}<td style="text-align:right;background:#f5f3ef;font-weight:700">${tot?fm(Math.round(tot)):'-'}</td></tr>`;
+    });
+    const zv=calc.map(c=>amt?c.zones[z].amt:c.zones[z].qty);
+    const zt=zv.reduce((a,b)=>a+b,0);
+    body+=`<tr style="background:#eef2f7;font-weight:700"><td style="${stick}#eef2f7;text-align:left">${WASH_ZONE[z]} 소계</td><td></td>${zv.map((v,i)=>cellv(hasData[i],v)).join('')}<td style="text-align:right;background:#e3e9f1">${zt?fm(Math.round(zt)):'-'}</td></tr>`;
+  });
+  if(amt){
+    const av=calc.map(c=>c.adj), at=av.reduce((a,b)=>a+b,0);
+    body+=`<tr><td style="${stick}#fff;text-align:left;color:#A32D2D">도급비 차감 (조정)</td><td></td>${av.map((v,i)=>`<td style="text-align:right;color:#A32D2D${hasData[i]&&v?'':';opacity:.3'}">${hasData[i]&&v?fm(Math.round(v)):'-'}</td>`).join('')}<td style="text-align:right;background:#f5f3ef;font-weight:700;color:#A32D2D">${at?fm(Math.round(at)):'-'}</td></tr>`;
+    const tv=calc.map(c=>c.total), tt=tv.reduce((a,b)=>a+b,0);
+    body+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">합계 (VAT 포함)</td><td></td>${tv.map((v,i)=>`<td style="text-align:right">${hasData[i]&&v?fm(Math.round(v)):'-'}</td>`).join('')}<td style="text-align:right;color:#E5C158">${tt?fm(Math.round(tt)):'-'}</td></tr>`;
+  } else {
+    const tv=calc.map(c=>c.qty), tt=tv.reduce((a,b)=>a+b,0);
+    body+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">총 세탁 수량</td><td></td>${tv.map((v,i)=>`<td style="text-align:right">${hasData[i]&&v?fm(v):'-'}</td>`).join('')}<td style="text-align:right;color:#E5C158">${tt?fm(tt):'-'}</td></tr>`;
+  }
+  tbl.innerHTML=head+'<tbody>'+body+'</tbody>';
+}
 
 function buildWashYearSel(){
   const sel=document.getElementById('wash-year-sel');
