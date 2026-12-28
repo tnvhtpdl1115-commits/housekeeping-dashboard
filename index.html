@@ -394,6 +394,7 @@ tr:hover td{background:#fafaf8}
     </div>
     <div class="sub-tabs" id="sub-tabs-cost" style="display:none">
       <button class="sub-tab active" onclick="swSub('cost','total')">총비용</button>
+      <button class="sub-tab" onclick="swSub('cost','sales')">월별판매</button>
       <button class="sub-tab" onclick="swSub('cost','room')">객실</button>
       <button class="sub-tab" onclick="swSub('cost','linen')">린넨</button>
       <button class="sub-tab" onclick="swSub('cost','uniform')">유니폼</button>
@@ -1264,6 +1265,18 @@ tr:hover td{background:#fafaf8}
   </div>
 
   <!-- 도급비 전용 화면 -->
+  <div id="cost-sales-section" style="display:none">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+      <select id="sales-year" onchange="renderSales()" style="font-size:14px;font-weight:700;padding:6px 14px;border-radius:8px;border:none;background:#1a3a5f;color:#fff;font-family:'Noto Sans KR',sans-serif;cursor:pointer"></select>
+      <span style="font-size:12px;color:#9b9b97">객실 타입별 월 판매 실 수 (엑셀 월별판매 시트) · 입력하면 도급비·세탁·구매 화면의 점유율/판매 실 수에 자동 반영됩니다</span>
+    </div>
+    <div class="card">
+      <div class="ct">월별 판매 실 수</div>
+      <div style="overflow:auto;max-height:680px"><table id="sales-table" style="font-size:12.5px;white-space:nowrap"></table></div>
+      <div id="sales-note" style="font-size:11.5px;color:#9b9b97;margin-top:8px;line-height:1.7"></div>
+    </div>
+  </div>
+
   <div id="cost-labor-section" style="display:none">
     <div class="tab-sub" style="margin-bottom:14px">
       <button class="on" onclick="setLaborView('daily',this)"><i class="ti ti-calendar-stats"></i> 일별 정비유닛</button>
@@ -1866,7 +1879,7 @@ const SUB_MAP = {
   inventory: {default:'consumable', subs:['consumable','equipment','maintenance','rental','facility','analysis']},
   purchase:  {default:'consumable', subs:['consumable','equipment','maintenance','rental','facility','linen']},
   linen:     {default:'stock', subs:['stock','discard','contamination','setting']},
-  cost:      {default:'total', subs:['total','room','linen','uniform','purchase','etc']},
+  cost:      {default:'total', subs:['total','sales','room','linen','uniform','purchase','etc']},
 };
 let currentMain = 'overview';
 let currentSub = {};
@@ -1958,13 +1971,16 @@ function swSub(main, sub){
     document.getElementById('tab-cost').classList.add('on');
     currentCostCategory = sub;
     // 도급비는 화면 구성이 완전히 달라 별도 섹션으로 전환한다
-    const isLabor=(sub==='room'), isWash=(sub==='linen');
+    const isLabor=(sub==='room'), isWash=(sub==='linen'), isSales=(sub==='sales');
     const isSimple=['uniform','purchase','etc'].includes(sub);
-    document.getElementById('cost-normal-section').style.display=(isLabor||isWash||isSimple)?'none':'';
+    document.getElementById('cost-normal-section').style.display=(isLabor||isWash||isSimple||isSales)?'none':'';
+    document.getElementById('cost-sales-section').style.display=isSales?'':'none';
     document.getElementById('cost-labor-section').style.display=isLabor?'':'none';
     document.getElementById('cost-wash-section').style.display=isWash?'':'none';
     document.getElementById('cost-simple-section').style.display=isSimple?'':'none';
-    if(isLabor){
+    if(isSales){
+      renderSales();
+    } else if(isLabor){
       buildLaborMonthSel();
       renderLabor();
     } else if(isWash){
@@ -3857,7 +3873,7 @@ function renderPurItemYear(){
   months.forEach((mk,mi)=>{
     const list=purData[mk]||[];
     if(list.length) monthsWithData++;
-    soldTotal+=Number((laborExtra[mk]||{}).sold)||0;
+    soldTotal+=Number(withSales(laborExtra[mk],mk).sold)||0;
     list.forEach(p=>{
       const r=ensure(catOf(p),p.item);
       r.q[mi]+=Number(p.qty)||0;
@@ -7716,6 +7732,146 @@ function setLaborView(v,btn){
 // 월별 부가 항목 (점유율·판매실수·전년 집행금액) — 자동 계산이 불가능해 직접 입력받는다
 // laborExtra: {'YYYY-MM': {occ, sold, prevYear}}
 let laborExtra = {};
+let salesData = {};   // {'YYYY-MM':{types:{코드:판매실수}, total:null|수, avail:null|수}} settings: monthly_sales
+// ═════════ 월별판매 (엑셀 '월별판매' 시트) ═════════
+function salesDays(mk){const [y,m]=mk.split('-').map(Number);return new Date(y,m,0).getDate();}
+function salesFig(mk){
+  const d=salesData[mk]||{};
+  const types=d.types||{};
+  const tv=Object.values(types).map(Number).filter(v=>!isNaN(v)&&v>0);
+  const hasTypes=tv.length>0;
+  const total=hasTypes?tv.reduce((a,b)=>a+b,0):(Number(d.total)||0);
+  const rooms=Object.values(getRoomCountByType()).reduce((a,b)=>a+b,0);
+  const availAuto=rooms*salesDays(mk);
+  const avail=(d.avail!=null&&d.avail!==''&&!isNaN(Number(d.avail)))?Number(d.avail):availAuto;
+  return {hasTypes,total,has:total>0,avail,availAuto,rooms,occ:(avail>0&&total>0)?total/avail*100:null};
+}
+// 도급비·세탁·구매 화면용: 수동 입력이 있으면 그 값, 비어 있으면 월별판매 값
+function withSales(e,mk){
+  e=e||{};
+  const s=salesFig(mk);
+  if(!s.has) return e;
+  const out={...e};
+  if(out.occ==null&&s.occ!=null) out.occ=Math.round(s.occ*10)/10;
+  if(out.sold==null) out.sold=s.total;
+  return out;
+}
+function salesHint(mk,key){
+  const s=salesFig(mk);
+  if(!s.has) return '-';
+  if(key==='occ') return s.occ!=null?(Math.round(s.occ*10)/10)+' (자동)':'-';
+  return s.total.toLocaleString('ko-KR')+' (자동)';
+}
+function salesTypeList(year){
+  const cnt=getRoomCountByType();
+  const codes=new Set(Object.keys(cnt));
+  for(let m=1;m<=12;m++){
+    const d=salesData[`${year}-${String(m).padStart(2,'0')}`];
+    if(d&&d.types) Object.keys(d.types).forEach(c=>codes.add(c));
+  }
+  const order=linenSettingRows.map(r=>r.code);
+  return [...codes].sort((a,b)=>{
+    const ia=order.indexOf(a), ib=order.indexOf(b);
+    if(ia>=0&&ib>=0) return ia-ib; if(ia>=0) return -1; if(ib>=0) return 1; return a.localeCompare(b);
+  }).map(c=>({code:c,name:(linenSettingRows.find(r=>r.code===c)||{}).name||c,rooms:cnt[c]||0}));
+}
+function setSales(mk,kind,code,v){
+  if(!salesData[mk]) salesData[mk]={types:{},total:null,avail:null};
+  const d=salesData[mk]; if(!d.types) d.types={};
+  const val=(v===''||v==null)?null:Number(v);
+  if(kind==='type'){ if(val==null) delete d.types[code]; else d.types[code]=val; }
+  else if(kind==='total') d.total=val;
+  else if(kind==='avail') d.avail=val;
+  dbSaveSettings('monthly_sales',salesData);
+  renderSalesSummary();
+}
+function renderSales(){
+  const tbl=document.getElementById('sales-table'); if(!tbl) return;
+  const sel=document.getElementById('sales-year');
+  const yrs=new Set([String(new Date().getFullYear())]);
+  Object.keys(salesData).forEach(k=>yrs.add(k.slice(0,4)));
+  const arr=[...yrs].sort().reverse();
+  const cur=(sel.value&&yrs.has(sel.value))?sel.value:String(new Date().getFullYear());
+  sel.innerHTML=arr.map(y=>`<option value="${y}"${y===cur?' selected':''}>${y}년</option>`).join('');
+  sel.value=cur;
+  const year=cur;
+  const months=Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`);
+  const types=salesTypeList(year);
+  const stick='position:sticky;left:0;background:';
+  const iN='width:66px;padding:3px 5px;border:1px solid rgba(0,0,0,0.14);border-radius:5px;font-size:12.5px;text-align:right';
+  const head=`<thead><tr style="background:#f0ede8;position:sticky;top:0;z-index:2">
+    <th style="${stick}#f0ede8;text-align:left;min-width:170px;z-index:3">객실 타입</th>
+    <th style="text-align:center;min-width:52px">코드</th><th style="text-align:right;min-width:50px">객실</th>
+    ${months.map((m,i)=>`<th style="text-align:right;min-width:74px">${i+1}월</th>`).join('')}
+    <th style="text-align:right;background:#e8e4dd;min-width:84px">판매누계</th>
+    <th style="text-align:right;background:#e8e4dd;min-width:64px">판매율</th></tr>
+    <tr style="background:#f7f5f1;color:#9b9b97;font-size:11.5px"><td style="${stick}#f7f5f1;text-align:left">일수</td><td></td><td></td>${months.map(mk=>`<td style="text-align:right">${salesDays(mk)}</td>`).join('')}<td></td><td></td></tr></thead>`;
+  const rowsHtml=types.map(ty=>`<tr>
+    <td style="${stick}#fff;text-align:left">${ty.name}</td>
+    <td style="text-align:center"><span class="badge" style="background:${TC[ty.code]||'#f0ede8'};color:${TX[ty.code]||'#555'}">${ty.code}</span></td>
+    <td style="text-align:right;color:#6b6b68">${ty.rooms||'-'}</td>
+    ${months.map(mk=>{const v=((salesData[mk]||{}).types||{})[ty.code];return `<td style="text-align:right;padding:2px 3px"><input type="number" min="0" style="${iN}" value="${v??''}" placeholder="-" onchange="setSales('${mk}','type','${ty.code}',this.value)"></td>`;}).join('')}
+    <td style="text-align:right;background:#faf9f7" id="sales-rt-${ty.code}">-</td>
+    <td style="text-align:right;background:#faf9f7" id="sales-rr-${ty.code}">-</td></tr>`).join('');
+  tbl.innerHTML=head+`<tbody>${rowsHtml}</tbody><tbody id="sales-sum"></tbody>`;
+  renderSalesSummary();
+}
+function renderSalesSummary(){
+  const sum=document.getElementById('sales-sum'); if(!sum) return;
+  const year=document.getElementById('sales-year').value;
+  const months=Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`);
+  const prevMonths=months.map(mk=>`${Number(year)-1}-${mk.slice(5)}`);
+  const types=salesTypeList(year);
+  const figs=months.map(salesFig), prev=prevMonths.map(salesFig);
+  const fm=v=>(v||v===0)?Math.round(v).toLocaleString('ko-KR'):'-';
+  const stick='position:sticky;left:0;background:';
+  const iN='width:66px;padding:3px 5px;border:1px solid rgba(0,0,0,0.14);border-radius:5px;font-size:12.5px;text-align:right';
+  // 타입별 누계/판매율
+  const grand=figs.reduce((a,f)=>a+f.total,0);
+  const typeSum={};
+  types.forEach(ty=>{typeSum[ty.code]=months.reduce((a,mk)=>a+(Number((((salesData[mk]||{}).types)||{})[ty.code])||0),0);});
+  const typeGrand=Object.values(typeSum).reduce((a,b)=>a+b,0);
+  types.forEach(ty=>{
+    const a=document.getElementById('sales-rt-'+ty.code), b=document.getElementById('sales-rr-'+ty.code);
+    if(a) a.textContent=typeSum[ty.code]?typeSum[ty.code].toLocaleString('ko-KR'):'-';
+    if(b) b.textContent=(typeSum[ty.code]&&typeGrand)?(typeSum[ty.code]/typeGrand*100).toFixed(1)+'%':'-';
+  });
+  const tot=figs.reduce((a,f)=>a+f.total,0);
+  const availTot=figs.reduce((a,f)=>a+(f.has?f.avail:0),0);
+  const prevTot=prev.reduce((a,f)=>a+f.total,0);
+  const cmp=months.map((mk,i)=>figs[i].has&&prev[i].has?figs[i].total-prev[i].total:null);
+  const cmpTot=cmp.reduce((a,v)=>a+(v||0),0), cmpAny=cmp.some(v=>v!=null);
+  const dim='<td style="text-align:right;color:#c9c7c3">-</td>';
+  let h='';
+  // 합계 (타입별 입력이 없는 달은 합계 직접 입력)
+  h+=`<tr style="background:#0f1f3d;color:#fff;font-weight:700"><td style="${stick}#0f1f3d;text-align:left">합계 (판매 실 수)</td><td></td><td style="text-align:right">${figs[0].rooms||'-'}</td>`+
+    months.map((mk,i)=>{
+      if(figs[i].hasTypes) return `<td style="text-align:right">${fm(figs[i].total)}</td>`;
+      const d=salesData[mk]||{};
+      return `<td style="text-align:right;padding:2px 3px"><input type="number" min="0" style="${iN};background:#fff;color:#1a1a18" value="${d.total??''}" placeholder="합계" title="타입별 입력이 없는 달은 합계만 직접 입력할 수 있습니다" onchange="setSales('${mk}','total',null,this.value)"></td>`;
+    }).join('')+`<td style="text-align:right">${fm(tot)}</td><td style="text-align:right">${tot?'100%':'-'}</td></tr>`;
+  // 판매 가능 실 수
+  h+=`<tr><td style="${stick}#fff;text-align:left">판매 가능 실 수 (Sales Available)</td><td></td><td></td>`+
+    months.map((mk,i)=>{
+      const d=salesData[mk]||{};
+      return `<td style="text-align:right;padding:2px 3px"><input type="number" min="0" style="${iN}" value="${d.avail??''}" placeholder="${figs[i].availAuto?figs[i].availAuto.toLocaleString('ko-KR'):'-'}" title="비워두면 객실 수 × 일수로 자동 계산 (고장·시행사 객실 등을 빼려면 직접 입력)" onchange="setSales('${mk}','avail',null,this.value)"></td>`;
+    }).join('')+`<td style="text-align:right;background:#faf9f7">${fm(availTot)}</td><td></td></tr>`;
+  // 점유율
+  h+=`<tr style="background:#eef2f7;font-weight:700"><td style="${stick}#eef2f7;text-align:left">점유율 Occ (%)</td><td></td><td></td>`+
+    figs.map(f=>f.occ!=null?`<td style="text-align:right">${f.occ.toFixed(1)}%</td>`:dim).join('')+
+    `<td style="text-align:right;background:#e3e9f1">${availTot&&tot?(tot/availTot*100).toFixed(1)+'%':'-'}</td><td style="background:#e3e9f1"></td></tr>`;
+  // 전년
+  h+=`<tr><td style="${stick}#fff;text-align:left;color:#6b6b68">${Number(year)-1}년 판매 실 수</td><td></td><td></td>`+
+    prev.map(f=>f.has?`<td style="text-align:right;color:#6b6b68">${fm(f.total)}</td>`:dim).join('')+
+    `<td style="text-align:right;background:#faf9f7;color:#6b6b68">${fm(prevTot)}</td><td></td></tr>`;
+  h+=`<tr><td style="${stick}#fff;text-align:left">전년대비</td><td></td><td></td>`+
+    cmp.map(v=>v==null?dim:`<td style="text-align:right;color:${v<0?'#A32D2D':'#1A7A5A'}">${v>0?'+':''}${fm(v)}</td>`).join('')+
+    `<td style="text-align:right;background:#faf9f7;color:${cmpTot<0?'#A32D2D':'#1A7A5A'}">${cmpAny?(cmpTot>0?'+':'')+fm(cmpTot):'-'}</td><td></td></tr>`;
+  sum.innerHTML=h;
+  const nt=document.getElementById('sales-note');
+  if(nt) nt.innerHTML='판매 가능 실 수를 비워두면 객실 수 × 일수로 자동 계산됩니다 (고장·시행사 객실 등을 뺀 실제 값을 알면 직접 입력). 점유율 누계는 월 평균이 아니라 <b>판매누계 ÷ 판매가능누계</b>입니다. 전년대비 누계는 올해·전년 모두 값이 있는 달만 비교합니다. 전년 데이터는 타입별 없이 합계만 입력해도 됩니다.';
+}
+
 // laborMonthTot: {'YYYY-MM': {co,so,cu,su}} — 일별 입력이 없는 달(전년 등)의 월 합계를 직접 넣는 값. settings: labor_month_tot
 let laborMonthTot = {};
 
@@ -7736,7 +7892,7 @@ function renderLaborYear(){
   const vat=v=>Math.round(v*1.1);   // 이 표는 VAT 포함 기준
   const rows=months.map(mk=>{
     const c=calcLabor(mk);
-    const ex=laborExtra[mk]||{};
+    const ex=withSales(laborExtra[mk],mk);
     const has=c.totalUnit>0||c.adj!==0;
     const list=laborAdj[mk]||[];
     const neg=list.reduce((a,x)=>a+Math.min(Number(x.amount)||0,0),0);   // 차감(−)
@@ -7864,8 +8020,8 @@ function openLaborExtraModal(){
     const mk=`${year}-${String(i+1).padStart(2,'0')}`;
     const e=laborExtra[mk]||{};
     return `<tr><td style="font-weight:600">${i+1}월</td>
-      <td><input type="number" step="0.1" style="${iN}" value="${e.occ??''}" placeholder="-" onchange="setLaborExtra('${mk}','occ',this.value)"></td>
-      <td><input type="number" style="${iN}" value="${e.sold??''}" placeholder="-" onchange="setLaborExtra('${mk}','sold',this.value)"></td>
+      <td><input type="number" step="0.1" style="${iN}" value="${e.occ??''}" placeholder="${salesHint(mk,'occ')}" onchange="setLaborExtra('${mk}','occ',this.value)"></td>
+      <td><input type="number" style="${iN}" value="${e.sold??''}" placeholder="${salesHint(mk,'sold')}" onchange="setLaborExtra('${mk}','sold',this.value)"></td>
       <td><input type="number" style="${iN}" value="${e.prevYear??''}" placeholder="-" onchange="setLaborExtra('${mk}','prevYear',this.value)"></td></tr>`;
   }).join('');
   document.getElementById('lx-year').textContent=year+'년';
@@ -8188,7 +8344,7 @@ function renderWashYear(){
   const year=document.getElementById('wash-year-sel')?.value||String(new Date().getFullYear());
   const months=Array.from({length:12},(_,i)=>`${year}-${String(i+1).padStart(2,'0')}`);
   const rows=months.map(mk=>{
-    const c=calcWash(mk); const ex=washExtra[mk]||{};
+    const c=calcWash(mk); const ex=withSales(washExtra[mk],mk);
     return {mk,c,ex,has:c.qty>0||c.adj!==0};
   });
   const any=rows.some(r=>r.has);
@@ -8261,8 +8417,8 @@ function openWashExtraModal(){
     const mk=`${year}-${String(i+1).padStart(2,'0')}`;
     const e=washExtra[mk]||{};
     return `<tr><td style="font-weight:600">${i+1}월</td>
-      <td><input type="number" step="0.1" style="${iN}" value="${e.occ??''}" placeholder="-" onchange="setWashExtra('${mk}','occ',this.value)"></td>
-      <td><input type="number" style="${iN}" value="${e.sold??''}" placeholder="-" onchange="setWashExtra('${mk}','sold',this.value)"></td>
+      <td><input type="number" step="0.1" style="${iN}" value="${e.occ??''}" placeholder="${salesHint(mk,'occ')}" onchange="setWashExtra('${mk}','occ',this.value)"></td>
+      <td><input type="number" style="${iN}" value="${e.sold??''}" placeholder="${salesHint(mk,'sold')}" onchange="setWashExtra('${mk}','sold',this.value)"></td>
       <td><input type="number" style="${iN}" value="${e.prevYear??''}" placeholder="-" onchange="setWashExtra('${mk}','prevYear',this.value)"></td></tr>`;
   }).join('');
   document.getElementById('wx-year').textContent=year+'년';
@@ -8391,7 +8547,7 @@ function renderSimpleYear(){
   const ex=simpleExtra[simpleCat]||{};
   const rows=months.map(mk=>{
     const list=getSimpleRows(simpleCat,mk);
-    return {mk,amt:list.reduce((a,c)=>a+(c.amount||0),0),cnt:list.length,ex:ex[mk]||{},has:list.length>0};
+    return {mk,amt:list.reduce((a,c)=>a+(c.amount||0),0),cnt:list.length,ex:withSales(ex[mk],mk),has:list.length>0};
   });
   const any=rows.some(r=>r.has);
   const line=(label,val,opt={})=>{
@@ -8433,8 +8589,8 @@ function openSimpleExtraModal(){
     const mk=`${year}-${String(i+1).padStart(2,'0')}`;
     const e=ex[mk]||{};
     return `<tr><td style="font-weight:600">${i+1}월</td>
-      <td><input type="number" step="0.1" style="${iN}" value="${e.occ??''}" placeholder="-" onchange="setSimpleExtra('${mk}','occ',this.value)"></td>
-      <td><input type="number" style="${iN}" value="${e.sold??''}" placeholder="-" onchange="setSimpleExtra('${mk}','sold',this.value)"></td>
+      <td><input type="number" step="0.1" style="${iN}" value="${e.occ??''}" placeholder="${salesHint(mk,'occ')}" onchange="setSimpleExtra('${mk}','occ',this.value)"></td>
+      <td><input type="number" style="${iN}" value="${e.sold??''}" placeholder="${salesHint(mk,'sold')}" onchange="setSimpleExtra('${mk}','sold',this.value)"></td>
       <td><input type="number" style="${iN}" value="${e.prevYear??''}" placeholder="-" onchange="setSimpleExtra('${mk}','prevYear',this.value)"></td></tr>`;
   }).join('');
   document.getElementById('sx-year').textContent=`${COST_SIMPLE[simpleCat].label} · ${year}년`;
@@ -8774,6 +8930,7 @@ async function dbLoadSettings(){
       if(r.key==='rooms_master_ver'&&r.value) roomMasterApplied=String(r.value);
       if(r.key==='labor_extra'&&r.value) laborExtra=r.value;
       if(r.key==='labor_month_tot'&&r.value) laborMonthTot=r.value;
+      if(r.key==='monthly_sales'&&r.value) salesData=r.value;
       if(r.key==='wash_items'&&r.value) washItems=r.value;
       if(r.key==='wash_extra'&&r.value) washExtra=r.value;
       if(r.key==='simple_extra'&&r.value) simpleExtra=r.value;
