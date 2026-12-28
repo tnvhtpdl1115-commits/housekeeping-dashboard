@@ -1254,6 +1254,15 @@ tr:hover td{background:#fafaf8}
         <div style="overflow-x:auto"><table id="labor-year-table" style="font-size:12.5px;white-space:nowrap"></table></div>
       </div>
       <div class="card">
+        <div class="ct">정비 실 수 · 정비 유닛 <span id="labor-tot-year1" style="margin-left:6px"></span></div>
+        <div style="overflow-x:auto"><table id="labor-tot-table1" style="font-size:12.5px;white-space:nowrap"></table></div>
+      </div>
+      <div class="card">
+        <div class="ct">정비 실 수 · 정비 유닛 <span id="labor-tot-year2" style="margin-left:6px"></span></div>
+        <div style="overflow-x:auto"><table id="labor-tot-table2" style="font-size:12.5px;white-space:nowrap"></table></div>
+        <p style="font-size:11.5px;color:#9b9b97;margin:8px 0 0">일별 입력이 있는 달은 자동으로 합산되고, 일별 입력이 없는 달(전년 등)은 칸에 월 합계를 직접 입력하세요.</p>
+      </div>
+      <div class="card">
         <div class="ct">월별 정비 UNIT</div>
         <div style="height:260px"><canvas id="labor-unit-chart"></canvas></div>
       </div>
@@ -1275,7 +1284,7 @@ tr:hover td{background:#fafaf8}
       <div class="ct">조정 항목
         <button class="btn-i" style="margin-left:8px;color:#185FA5" onclick="addLaborAdj()"><i class="ti ti-plus"></i> 항목 추가</button>
       </div>
-      <p style="font-size:11.5px;color:#9b9b97;margin:-4px 0 10px">기숙사비용·컴플레인 차감 등. 차감은 음수로 입력하세요.</p>
+      <p style="font-size:11.5px;color:#9b9b97;margin:-4px 0 10px">기숙사비용·컴플레인 차감 등. 차감은 음수, 하우스맨 야간수당 같은 추가 금액은 양수로 입력하세요. (연간표에서 −는 ③ 차감, +는 기타 추가 줄에 표시됩니다)</p>
       <table><thead><tr><th style="width:40%">항목명</th><th style="width:22%">금액</th><th>비고</th><th style="width:50px"></th></tr></thead>
       <tbody id="labor-adj-tbody"></tbody></table>
     </div>
@@ -7563,6 +7572,8 @@ function setLaborView(v,btn){
 // 월별 부가 항목 (점유율·판매실수·전년 집행금액) — 자동 계산이 불가능해 직접 입력받는다
 // laborExtra: {'YYYY-MM': {occ, sold, prevYear}}
 let laborExtra = {};
+// laborMonthTot: {'YYYY-MM': {co,so,cu,su}} — 일별 입력이 없는 달(전년 등)의 월 합계를 직접 넣는 값. settings: labor_month_tot
+let laborMonthTot = {};
 
 function buildLaborYearSel(){
   const sel=document.getElementById('labor-year-sel');
@@ -7583,8 +7594,11 @@ function renderLaborYear(){
     const c=calcLabor(mk);
     const ex=laborExtra[mk]||{};
     const has=c.totalUnit>0||c.adj!==0;
+    const list=laborAdj[mk]||[];
+    const neg=list.reduce((a,x)=>a+Math.min(Number(x.amount)||0,0),0);   // 차감(−)
+    const pos=list.reduce((a,x)=>a+Math.max(Number(x.amount)||0,0),0);   // 기타 추가(+)
     return {mk,c,ex,has,
-      fixed:vat(c.fixed), variable:vat(c.varCost), adj:vat(c.adj), total:c.total};
+      fixed:vat(c.fixed), variable:vat(c.varCost), adj:vat(neg), extra:vat(pos), total:c.total};
   });
   const any=rows.some(r=>r.has);
   const F=(v,r)=>r.has?fmt(v):'-';
@@ -7622,10 +7636,13 @@ function renderLaborYear(){
     +line('고정비 - ①',r=>r.fixed)
     +line('변동비 - ②',r=>r.variable)
     +line('기숙사 및 기타 차감 - ③',r=>r.adj,{color:'#A32D2D'})
-    +line('집행 합계 (①+②+③)',r=>r.total,{bold:true,bg:'#f7f6f4'})
+    +line('기타 추가 (하우스맨 야간수당 등)',r=>r.extra||null)
+    +line('집행 합계 (①+②+③+추가)',r=>r.total,{bold:true,bg:'#f7f6f4'})
     +line(`${Number(year)-1}년 집행금액`,r=>r.ex.prevYear||null,{color:'#9b9b97'})
     +line('전년대비',r=>r.ex.prevYear?r.total-r.ex.prevYear:null,{color:'#A32D2D'})
     +'</tbody>';
+
+  renderLaborTotals(year);
 
   // 월별 정비 UNIT 차트
   const ctx=document.getElementById('labor-unit-chart');
@@ -7640,6 +7657,59 @@ function renderLaborYear(){
         scales:{x:{stacked:true,grid:{display:false}},y:{stacked:true,beginAtZero:true}},
         plugins:{legend:{position:'bottom'}}}});
   }
+}
+
+// 월별 정비 실 수·유닛 (C/O·S/O) — 일별 입력이 있으면 자동 합산, 없으면 직접 입력한 월 합계
+function laborMonthFig(mk){
+  // 일별 입력이 실제로 있는 달만 calcLabor를 부른다 (빈 달에 일별 행이 생겨 월 선택 목록이 늘어나는 것을 막음)
+  if((laborDaily[mk]||[]).some(r=>r.so||r.co||r.su||r.cu)){
+    const c=calcLabor(mk);
+    return {co:c.coRooms,so:c.soRooms,cu:c.cuUnit,su:c.suUnit,auto:true,has:true};
+  }
+  const m=laborMonthTot[mk];
+  if(m&&['co','so','cu','su'].some(k=>m[k]!=null)) return {co:m.co??null,so:m.so??null,cu:m.cu??null,su:m.su??null,auto:false,has:true};
+  return {co:null,so:null,cu:null,su:null,auto:false,has:false};
+}
+function setLaborTot(mk,key,v){
+  const t=laborMonthTot[mk]||(laborMonthTot[mk]={});
+  if(v===''||v===null||isNaN(Number(v))) delete t[key]; else t[key]=Number(v);
+  if(!Object.keys(t).length) delete laborMonthTot[mk];
+  dbSaveSettings('labor_month_tot',laborMonthTot);
+  renderLaborTotals();   // 화면에서 선택한 연도 기준으로 다시 그림 (입력한 달이 전년이어도 표가 밀리지 않게)
+}
+function renderLaborTotals(year){
+  if(!year) year=document.getElementById('labor-year-sel')?.value||String(new Date().getFullYear());
+  const draw=(tblId,titleId,yr)=>{
+    const tbl=document.getElementById(tblId), ttl=document.getElementById(titleId);
+    if(!tbl) return;
+    if(ttl) ttl.innerHTML=`<span style="background:#1a3a5f;color:#fff;border-radius:6px;padding:2px 10px;font-size:12px">${yr}년</span>`;
+    const months=Array.from({length:12},(_,i)=>`${yr}-${String(i+1).padStart(2,'0')}`);
+    const figs=months.map(laborMonthFig);
+    const inS='width:78px;padding:3px 6px;border:1px solid rgba(0,0,0,0.14);border-radius:5px;font-size:12px;text-align:right';
+    const cell=(f,mk,key,dec)=>{
+      const v=f[key];
+      if(f.auto) return `<td style="text-align:right">${v?(dec?v.toFixed(2):v.toLocaleString('ko-KR')):'-'}</td>`;
+      return `<td style="text-align:right"><input type="number" ${dec?'step="0.01"':''} style="${inS}" value="${v??''}" placeholder="-" onchange="setLaborTot('${mk}','${key}',this.value)"></td>`;
+    };
+    const sumRow=(label,keys,dec,bold)=>{
+      const vals=figs.map(f=>f.has?keys.reduce((a,k)=>a+(Number(f[k])||0),0):null);
+      const tot=vals.reduce((a,b)=>a+(b||0),0);
+      const fm=v=>v===null?'-':(dec?v.toFixed(2):v.toLocaleString('ko-KR'));
+      return `<tr style="background:#f7f6f4;font-weight:700"><td style="position:sticky;left:0;background:#f7f6f4;text-align:left">${label}</td>${vals.map(v=>`<td style="text-align:right">${v?fm(v):'-'}</td>`).join('')}<td style="text-align:right;background:#f0ede8">${tot?fm(tot):'-'}</td></tr>`;
+    };
+    const row=(label,key,dec)=>{
+      const tot=figs.reduce((a,f)=>a+(Number(f[key])||0),0);
+      return `<tr><td style="position:sticky;left:0;background:#fff;text-align:left;padding-left:22px">${label}</td>${figs.map((f,i)=>cell(f,months[i],key,dec)).join('')}<td style="text-align:right;background:#f5f3ef;font-weight:700">${tot?(dec?tot.toFixed(2):tot.toLocaleString('ko-KR')):'-'}</td></tr>`;
+    };
+    const sec=t=>`<tr><td colspan="14" style="text-align:left;font-weight:700;color:#1a3a5f;background:#eef2f7;padding:5px 10px">${t}</td></tr>`;
+    tbl.innerHTML=`<thead><tr style="background:#f0ede8"><th style="position:sticky;left:0;background:#f0ede8;text-align:left;min-width:120px">구 분</th>${months.map((m,i)=>`<th style="text-align:right;min-width:86px">${i+1}월</th>`).join('')}<th style="text-align:right;background:#e8e4dd;min-width:96px">누계</th></tr></thead><tbody>`
+      +sec('정비 실 수')+row('C/O','co',false)+row('S/O','so',false)+sumRow('합계',['co','so'],false)
+      +sec('정비 유닛')+row('C/O','cu',true)+row('S/O','su',true)+sumRow('합계',['cu','su'],true)
+      +'</tbody>';
+  };
+  const y=Number(year);
+  draw('labor-tot-table1','labor-tot-year1',y);
+  draw('labor-tot-table2','labor-tot-year2',y-1);
 }
 
 // 월별 부가 항목 입력 모달
@@ -7673,6 +7743,7 @@ async function deleteLaborMonth(){
   showLoading(true);
   try{
     delete laborDaily[month]; delete laborAdj[month];
+    if(laborMonthTot[month]){delete laborMonthTot[month];await dbSaveSettings('labor_month_tot',laborMonthTot);}
     await supa.from('labor_daily').delete().eq('month',month);
     await supa.from('labor_adj').delete().eq('month',month);
     buildLaborMonthSel();
@@ -8499,6 +8570,7 @@ async function dbLoadSettings(){
       if(r.key==='writer_rooms'&&Array.isArray(r.value)){writerRooms=r.value;_writerLoaded=true;}
       if(r.key==='rooms_master_ver'&&r.value) roomMasterApplied=String(r.value);
       if(r.key==='labor_extra'&&r.value) laborExtra=r.value;
+      if(r.key==='labor_month_tot'&&r.value) laborMonthTot=r.value;
       if(r.key==='wash_items'&&r.value) washItems=r.value;
       if(r.key==='wash_extra'&&r.value) washExtra=r.value;
       if(r.key==='simple_extra'&&r.value) simpleExtra=r.value;
